@@ -408,7 +408,7 @@
 
     const endpoint = getEndpointUrl();
     setSubmitting(true);
-    showLoadingModal('กำลังบันทึกข้อมูลสำรวจ...', 'กำลังส่งข้อมูลเข้าสู่ฐานข้อมูล Google Sheet กรุณารอสักครู่');
+    showLoadingModal('กำลังบันทึกข้อมูลสำรวจ...', 'กำลังส่งข้อมูลเข้าสู่ฐานข้อมูล กรุณารอสักครู่');
 
     try {
       if (!endpoint) {
@@ -480,8 +480,8 @@
 
   function showReceipt({ isDemo, refId, timestamp, payload }) {
     modalSubtitle.textContent = isDemo
-      ? 'ทดสอบฟอร์มสำเร็จ (โหมดตัวอย่าง: ยังไม่ได้เชื่อมต่อ Google Apps Script จริง)'
-      : 'ข้อมูลถูกบันทึกลงในฐานข้อมูล Google Sheet เรียบร้อยแล้ว';
+      ? 'ทดสอบฟอร์มสำเร็จ (โหมดตัวอย่าง: ยังไม่ได้เชื่อมต่อฐานข้อมูลจริง)'
+      : 'ข้อมูลถูกบันทึกลงในฐานข้อมูลเรียบร้อยแล้ว';
 
     const rows = [
       ['รหัสอ้างอิง', refId],
@@ -555,7 +555,7 @@
           submitBtnText.textContent = 'ปิดรับข้อมูลชั่วคราว';
         } else {
           apiStatusDot.classList.add('connected');
-          apiStatusText.textContent = 'เชื่อมต่อฐานข้อมูล Google Sheet พร้อมใช้งาน';
+          apiStatusText.textContent = 'เชื่อมต่อฐานข้อมูล';
         }
       } else {
         throw new Error('Invalid API response');
