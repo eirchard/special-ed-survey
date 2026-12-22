@@ -1,38 +1,27 @@
 /**
  * ระบบสำรวจข้อมูลผู้เรียนพิการ - Google Apps Script Backend
+ * ประเภทความพิการ 7 ประเภท ตามประกาศกระทรวงการพัฒนาสังคมและความมั่นคงของมนุษย์ (พม.)
  * เชื่อมต่อฐานข้อมูล Google Sheets และรับข้อมูลจากหน้าเว็บ (GitHub + Cloudflare Pages)
- *
- * วิธีใช้งานเริ่มต้น:
- * 1. สร้าง Google Sheet ใหม่ -> ไปที่ Extensions (ส่วนขยาย) > Apps Script
- * 2. วางโค้ดนี้ลงในไฟล์ Code.gs แล้วกดบันทึก
- * 3. เลือกฟังก์ชัน setupDatabase ด้านบนแล้วกด Run (เรียกใช้) 1 ครั้ง เพื่อสร้างชีตและหัวตารางอัตโนมัติ
- * 4. กด Deploy > New deployment > Web app
- *    - Execute as: Me (ฉัน)
- *    - Who has access: Anyone (ทุกคน)
- * 5. คัดลอก Web app URL ไปใส่ในไฟล์ js/config.js (หรือ Environment Variable ใน Cloudflare Pages)
  */
 
 const CONFIG = {
   SHEET_SURVEY: 'ข้อมูลการสำรวจ',
-  SHEET_STUDENTS: 'รายชื่อผู้เรียนปัจจุบัน',
   SHEET_SUMMARY: 'สรุปภาพรวม',
   TIMEZONE: 'Asia/Bangkok',
 };
 
 const DISABILITY_TYPES = [
-  { key: 'visual', label: '1. บกพร่องทางการเห็น' },
-  { key: 'hearing', label: '2. บกพร่องทางการได้ยิน' },
-  { key: 'intellectual', label: '3. บกพร่องทางสติปัญญา' },
-  { key: 'physical', label: '4. บกพร่องทางร่างกาย/การเคลื่อนไหว/สุขภาพ' },
-  { key: 'learning', label: '5. บกพร่องทางการเรียนรู้ (LD)' },
-  { key: 'speech', label: '6. บกพร่องทางการพูดและภาษา' },
-  { key: 'behavioral', label: '7. บกพร่องทางพฤติกรรมหรืออารมณ์' },
-  { key: 'autism', label: '8. บุคคลออทิสติก' },
-  { key: 'multiple', label: '9. บุคคลพิการซ้อน' },
+  { key: 'visual', label: '1. ความพิการทางการเห็น' },
+  { key: 'hearing_comm', label: '2. ความพิการทางการได้ยินหรือสื่อความหมาย' },
+  { key: 'physical', label: '3. ความพิการทางการเคลื่อนไหวหรือทางร่างกาย' },
+  { key: 'mental_behavioral', label: '4. ความพิการทางจิตใจหรือพฤติกรรม' },
+  { key: 'intellectual', label: '5. ความพิการทางสติปัญญา' },
+  { key: 'learning', label: '6. ความพิการทางการเรียนรู้' },
+  { key: 'autism', label: '7. ความพิการทางออทิสติก' },
 ];
 
 /**
- * รันฟังก์ชันนี้ 1 ครั้งเพื่อสร้างชีตและจัดรูปแบบตารางฐานข้อมูลอัตโนมัติ
+ * รันฟังก์ชันนี้เพื่อสร้าง/อัปเดตโครงสร้างชีตฐานข้อมูล Google Sheet อัตโนมัติ
  */
 function setupDatabase() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -46,10 +35,8 @@ function setupDatabase() {
     'รหัสอ้างอิง',
     'วันเวลาที่บันทึก',
     'ชื่อสถานศึกษา/หน่วยงาน',
-    'สังกัด/เขตพื้นที่',
     'จังหวัด',
     'ปีการศึกษา',
-    'รูปแบบการกรอก',
     'จำนวนผู้เรียนพิการรวม (คน)',
     'ชาย (คน)',
     'หญิง (คน)',
@@ -64,38 +51,25 @@ function setupDatabase() {
     'อีเมล/LINE เจ้าหน้าที่',
     'หมายเหตุเพิ่มเติม',
   ];
+
+  // หากยังไม่มีข้อมูลบันทึก (มีเฉพาะแถวหัวตาราง) ให้ล้างแถวหัวตารางเก่าออกก่อน
+  if (surveySheet.getLastRow() <= 1) {
+    surveySheet.clear();
+  }
   initHeaderRow_(surveySheet, surveyHeaders, '#1E3A8A');
 
-  // 2. ชีตรายละเอียด: รายชื่อผู้เรียนปัจจุบัน
-  let studentSheet = ss.getSheetByName(CONFIG.SHEET_STUDENTS);
-  if (!studentSheet) {
-    studentSheet = ss.insertSheet(CONFIG.SHEET_STUDENTS);
-  }
-  const studentHeaders = [
-    'รหัสอ้างอิง',
-    'วันเวลาที่บันทึก',
-    'ชื่อสถานศึกษา/หน่วยงาน',
-    'ลำดับที่',
-    'ชื่อ-นามสกุลผู้เรียน',
-    'เพศ',
-    'ระดับชั้น/อายุ',
-    'ประเภทความพิการ',
-    'สถานะการรับรองความพิการ',
-    'รูปแบบการจัดการศึกษา',
-    'ความต้องการช่วยเหลือพิเศษ/หมายเหตุ',
-  ];
-  initHeaderRow_(studentSheet, studentHeaders, '#0F766E');
-
-  // 3. ชีตสรุปภาพรวม (ใช้สูตรคำนวณอัตโนมัติ)
+  // 2. ชีตสรุปภาพรวม (ใช้สูตรคำนวณอัตโนมัติ)
   setupSummarySheet_(ss);
 
-  // ลบ Sheet1 เดิมหากยังว่างอยู่
-  const defaultSheet = ss.getSheetByName('Sheet1') || ss.getSheetByName('แผ่นงาน1');
-  if (defaultSheet && defaultSheet.getLastRow() === 0 && ss.getSheets().length > 1) {
-    ss.deleteSheet(defaultSheet);
-  }
+  // ลบชีตเก่าที่ไม่ได้ใช้งานหากยังว่างอยู่
+  ['Sheet1', 'แผ่นงาน1', 'รายชื่อผู้เรียนปัจจุบัน'].forEach((name) => {
+    const oldSheet = ss.getSheetByName(name);
+    if (oldSheet && oldSheet.getLastRow() <= 1 && ss.getSheets().length > 1) {
+      ss.deleteSheet(oldSheet);
+    }
+  });
 
-  return 'สร้างโครงสร้างฐานข้อมูล Google Sheet เรียบร้อยแล้ว';
+  return 'สร้าง/อัปเดตโครงสร้างฐานข้อมูล 7 ประเภทความพิการ (พม.) เรียบร้อยแล้ว';
 }
 
 /**
@@ -120,7 +94,7 @@ function initHeaderRow_(sheet, headers, bgColor) {
 }
 
 /**
- * สร้างชีตสรุปภาพรวมด้วยสูตร Google Sheets
+ * สร้างชีตสรุปภาพรวมด้วยสูตร Google Sheets (7 ประเภทตาม พม.)
  */
 function setupSummarySheet_(ss) {
   let summarySheet = ss.getSheetByName(CONFIG.SHEET_SUMMARY);
@@ -131,31 +105,35 @@ function setupSummarySheet_(ss) {
 
   const s = `'${CONFIG.SHEET_SURVEY}'`;
   const rows = [
-    ['รายงานสรุปภาพรวมการสำรวจข้อมูลผู้เรียนพิการ', '', ''],
+    ['รายงานสรุปภาพรวมการสำรวจข้อมูลผู้เรียนพิการ (7 ประเภท ตาม พม.)', '', ''],
     ['รายการ', 'จำนวน', 'หน่วย'],
     ['จำนวนหน่วยงาน/สถานศึกษาที่ส่งข้อมูล', `=COUNTA(${s}!A2:A)`, 'แห่ง'],
-    ['จำนวนผู้เรียนพิการรวมทั้งหมด', `=SUM(${s}!H2:H)`, 'คน'],
-    ['ผู้เรียนชาย', `=SUM(${s}!I2:I)`, 'คน'],
-    ['ผู้เรียนหญิง', `=SUM(${s}!J2:J)`, 'คน'],
+    ['จำนวนผู้เรียนพิการรวมทั้งหมด', `=SUM(${s}!F2:F)`, 'คน'],
+    ['ผู้เรียนชาย', `=SUM(${s}!G2:G)`, 'คน'],
+    ['ผู้เรียนหญิง', `=SUM(${s}!H2:H)`, 'คน'],
     ['', '', ''],
-    ['จำแนกตามประเภทความพิการ (9 ประเภท)', 'จำนวน', 'หน่วย'],
-    ['1. บกพร่องทางการเห็น', `=SUM(${s}!K2:K)`, 'คน'],
-    ['2. บกพร่องทางการได้ยิน', `=SUM(${s}!L2:L)`, 'คน'],
-    ['3. บกพร่องทางสติปัญญา', `=SUM(${s}!M2:M)`, 'คน'],
-    ['4. บกพร่องทางร่างกาย/การเคลื่อนไหว/สุขภาพ', `=SUM(${s}!N2:N)`, 'คน'],
-    ['5. บกพร่องทางการเรียนรู้ (LD)', `=SUM(${s}!O2:O)`, 'คน'],
-    ['6. บกพร่องทางการพูดและภาษา', `=SUM(${s}!P2:P)`, 'คน'],
-    ['7. บกพร่องทางพฤติกรรมหรืออารมณ์', `=SUM(${s}!Q2:Q)`, 'คน'],
-    ['8. บุคคลออทิสติก', `=SUM(${s}!R2:R)`, 'คน'],
-    ['9. บุคคลพิการซ้อน', `=SUM(${s}!S2:S)`, 'คน'],
+    ['จำแนกตามประเภทความพิการ 7 ประเภท (ตาม พม.)', 'จำนวน', 'หน่วย'],
+    ['1. ความพิการทางการเห็น', `=SUM(${s}!I2:I)`, 'คน'],
+    ['2. ความพิการทางการได้ยินหรือสื่อความหมาย', `=SUM(${s}!J2:J)`, 'คน'],
+    ['3. ความพิการทางการเคลื่อนไหวหรือทางร่างกาย', `=SUM(${s}!K2:K)`, 'คน'],
+    ['4. ความพิการทางจิตใจหรือพฤติกรรม', `=SUM(${s}!L2:L)`, 'คน'],
+    ['5. ความพิการทางสติปัญญา', `=SUM(${s}!M2:M)`, 'คน'],
+    ['6. ความพิการทางการเรียนรู้', `=SUM(${s}!N2:N)`, 'คน'],
+    ['7. ความพิการทางออทิสติก', `=SUM(${s}!O2:O)`, 'คน'],
   ];
 
   summarySheet.getRange(1, 1, rows.length, 3).setValues(rows);
-  summarySheet.getRange('A1:C1').merge().setBackground('#1E3A8A').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(13);
+  summarySheet
+    .getRange('A1:C1')
+    .merge()
+    .setBackground('#1E3A8A')
+    .setFontColor('#FFFFFF')
+    .setFontWeight('bold')
+    .setFontSize(13);
   summarySheet.getRange('A2:C2').setBackground('#DBEAFE').setFontWeight('bold');
   summarySheet.getRange('A8:C8').setBackground('#CCFBF1').setFontWeight('bold');
-  summarySheet.getRange('B3:B17').setNumberFormat('#,##0');
-  summarySheet.setColumnWidth(1, 340);
+  summarySheet.getRange('B3:B15').setNumberFormat('#,##0');
+  summarySheet.setColumnWidth(1, 360);
   summarySheet.setColumnWidth(2, 120);
   summarySheet.setColumnWidth(3, 80);
 }
@@ -176,7 +154,7 @@ function doGet(e) {
 
     return jsonResponse_({
       status: 'success',
-      message: 'Special Education Survey API is running',
+      message: 'Special Education Survey API (7 MSDHS Types) is running',
     });
   } catch (err) {
     return jsonResponse_({
@@ -188,7 +166,6 @@ function doGet(e) {
 
 /**
  * รับคำขอ POST สำหรับบันทึกข้อมูลสำรวจลง Google Sheet
- * รองรับ Content-Type: text/plain (เพื่อเลี่ยง CORS preflight จาก GitHub/Cloudflare Pages) และ application/json
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -209,12 +186,11 @@ function doPost(e) {
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (!ss.getSheetByName(CONFIG.SHEET_SURVEY) || !ss.getSheetByName(CONFIG.SHEET_STUDENTS)) {
+    if (!ss.getSheetByName(CONFIG.SHEET_SURVEY)) {
       setupDatabase();
     }
 
     const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
-    const studentSheet = ss.getSheetByName(CONFIG.SHEET_STUDENTS);
 
     const now = new Date();
     const timestamp = Utilities.formatDate(now, CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
@@ -222,52 +198,35 @@ function doPost(e) {
     const nextSeq = Math.max(surveySheet.getLastRow(), 1);
     const refId = `SED-${buddhistYear}-${String(nextSeq).padStart(4, '0')}`;
 
-    // คำนวณยอดรวมผู้เรียนตามรูปแบบการกรอก
-    const entryMode = payload.entryMode === 'summary' ? 'summary' : 'individual';
+    const summaryCounts = payload.summaryCounts || {};
     const countsByType = {};
+    let totalStudents = 0;
+
     DISABILITY_TYPES.forEach((d) => {
-      countsByType[d.key] = 0;
+      const val = Math.max(0, parseInt(summaryCounts[d.key], 10) || 0);
+      countsByType[d.key] = val;
+      totalStudents += val;
     });
 
-    let totalStudents = 0;
-    let maleCount = 0;
-    let femaleCount = 0;
-    const studentsList = Array.isArray(payload.students) ? payload.students : [];
-
-    if (entryMode === 'individual') {
-      studentsList.forEach((st) => {
-        totalStudents += 1;
-        if (st.gender === 'ชาย') maleCount += 1;
-        else if (st.gender === 'หญิง') femaleCount += 1;
-        if (countsByType.hasOwnProperty(st.disabilityKey)) {
-          countsByType[st.disabilityKey] += 1;
-        }
-      });
-    } else {
-      const summaryCounts = payload.summaryCounts || {};
-      DISABILITY_TYPES.forEach((d) => {
-        const val = Math.max(0, parseInt(summaryCounts[d.key], 10) || 0);
-        countsByType[d.key] = val;
-        totalStudents += val;
-      });
-      maleCount = Math.max(0, parseInt(payload.summaryGender && payload.summaryGender.male, 10) || 0);
-      femaleCount = Math.max(0, parseInt(payload.summaryGender && payload.summaryGender.female, 10) || 0);
-    }
+    const maleCount = Math.max(
+      0,
+      parseInt(payload.summaryGender && payload.summaryGender.male, 10) || 0
+    );
+    const femaleCount = Math.max(
+      0,
+      parseInt(payload.summaryGender && payload.summaryGender.female, 10) || 0
+    );
 
     const org = payload.organization || {};
     const head = payload.headOfSpecialEd || {};
     const officer = payload.officer || {};
 
-    // บันทึกแถวหลักลงชีต ข้อมูลการสำรวจ
-    // ใส่เครื่องหมาย ' หน้าเบอร์โทรเพื่อให้ Google Sheet เก็บเป็นข้อความและไม่ตัดเลข 0 นำหน้า
     const surveyRow = [
       refId,
       timestamp,
       sanitize_(org.schoolName),
-      sanitize_(org.affiliation),
       sanitize_(org.province),
       sanitize_(org.academicYear),
-      entryMode === 'individual' ? 'กรอกรายบุคคล' : 'กรอกยอดรวมตามประเภท',
       totalStudents,
       maleCount,
       femaleCount,
@@ -284,32 +243,6 @@ function doPost(e) {
     ];
 
     surveySheet.appendRow(surveyRow);
-
-    // บันทึกรายชื่อผู้เรียนแต่ละคนลงชีต รายชื่อผู้เรียนปัจจุบัน (กรณีกรอกรายบุคคล)
-    if (entryMode === 'individual' && studentsList.length > 0) {
-      const disabilityLabelMap = {};
-      DISABILITY_TYPES.forEach((d) => {
-        disabilityLabelMap[d.key] = d.label;
-      });
-
-      const studentRows = studentsList.map((st, idx) => [
-        refId,
-        timestamp,
-        sanitize_(org.schoolName),
-        idx + 1,
-        sanitize_(st.fullName),
-        sanitize_(st.gender),
-        sanitize_(st.gradeLevel),
-        disabilityLabelMap[st.disabilityKey] || sanitize_(st.disabilityLabel),
-        sanitize_(st.certificationStatus),
-        sanitize_(st.educationFormat),
-        sanitize_(st.supportNeeds),
-      ]);
-
-      studentSheet
-        .getRange(studentSheet.getLastRow() + 1, 1, studentRows.length, studentRows[0].length)
-        .setValues(studentRows);
-    }
 
     return jsonResponse_({
       status: 'success',
@@ -341,27 +274,19 @@ function validatePayload_(payload) {
   if (!sanitize_(org.schoolName)) {
     return 'กรุณาระบุชื่อสถานศึกษาหรือหน่วยงาน';
   }
-
-  // ตรวจสอบข้อมูลผู้เรียนปัจจุบัน
-  if (payload.entryMode === 'summary') {
-    const counts = payload.summaryCounts || {};
-    const total = DISABILITY_TYPES.reduce((sum, d) => sum + (parseInt(counts[d.key], 10) || 0), 0);
-    if (total <= 0) {
-      return 'กรุณาระบุจำนวนผู้เรียนพิการปัจจุบันอย่างน้อย 1 คน';
-    }
-  } else {
-    if (!Array.isArray(payload.students) || payload.students.length === 0) {
-      return 'กรุณากรอกข้อมูลผู้เรียนพิการปัจจุบันอย่างน้อย 1 คน';
-    }
-    for (let i = 0; i < payload.students.length; i++) {
-      const st = payload.students[i];
-      if (!sanitize_(st.fullName) || !sanitize_(st.disabilityKey)) {
-        return `กรุณากรอกชื่อ-นามสกุล และประเภทความพิการของผู้เรียนคนที่ ${i + 1} ให้ครบถ้วน`;
-      }
-    }
+  if (!sanitize_(org.province)) {
+    return 'กรุณาเลือกจังหวัด';
   }
 
-  // ตรวจสอบหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา + เบอร์โทร
+  const counts = payload.summaryCounts || {};
+  const total = DISABILITY_TYPES.reduce(
+    (sum, d) => sum + Math.max(0, parseInt(counts[d.key], 10) || 0),
+    0
+  );
+  if (total <= 0) {
+    return 'กรุณาระบุจำนวนผู้เรียนพิการปัจจุบันอย่างน้อย 1 คน';
+  }
+
   const head = payload.headOfSpecialEd || {};
   if (!sanitize_(head.fullName)) {
     return 'กรุณากรอกชื่อ-นามสกุล หัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา';
@@ -370,7 +295,6 @@ function validatePayload_(payload) {
     return 'กรุณากรอกเบอร์โทรศัพท์ของหัวหน้าการศึกษาพิเศษฯ ให้ถูกต้อง (9-10 หลัก ขึ้นต้นด้วย 0)';
   }
 
-  // ตรวจสอบเจ้าหน้าที่ + เบอร์โทร
   const officer = payload.officer || {};
   if (!sanitize_(officer.fullName)) {
     return 'กรุณากรอกชื่อ-นามสกุล เจ้าหน้าที่';
@@ -396,7 +320,8 @@ function getSummaryStats_() {
   }
 
   const numRows = surveySheet.getLastRow() - 1;
-  const studentTotals = surveySheet.getRange(2, 8, numRows, 1).getValues();
+  // คอลัมน์ที่ 6 (F) คือ จำนวนผู้เรียนพิการรวม (คน)
+  const studentTotals = surveySheet.getRange(2, 6, numRows, 1).getValues();
   const totalStudents = studentTotals.reduce((acc, row) => acc + (Number(row[0]) || 0), 0);
 
   return {

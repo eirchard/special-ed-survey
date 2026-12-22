@@ -80,15 +80,13 @@
   ];
 
   const DISABILITY_TYPES = [
-    { key: 'visual', label: '1. บกพร่องทางการเห็น' },
-    { key: 'hearing', label: '2. บกพร่องทางการได้ยิน' },
-    { key: 'intellectual', label: '3. บกพร่องทางสติปัญญา' },
-    { key: 'physical', label: '4. บกพร่องทางร่างกาย/การเคลื่อนไหว/สุขภาพ' },
-    { key: 'learning', label: '5. บกพร่องทางการเรียนรู้ (LD)' },
-    { key: 'speech', label: '6. บกพร่องทางการพูดและภาษา' },
-    { key: 'behavioral', label: '7. บกพร่องทางพฤติกรรมหรืออารมณ์' },
-    { key: 'autism', label: '8. บุคคลออทิสติก' },
-    { key: 'multiple', label: '9. บุคคลพิการซ้อน' },
+    { key: 'visual', label: '1. ความพิการทางการเห็น' },
+    { key: 'hearing_comm', label: '2. ความพิการทางการได้ยินหรือสื่อความหมาย' },
+    { key: 'physical', label: '3. ความพิการทางการเคลื่อนไหวหรือทางร่างกาย' },
+    { key: 'mental_behavioral', label: '4. ความพิการทางจิตใจหรือพฤติกรรม' },
+    { key: 'intellectual', label: '5. ความพิการทางสติปัญญา' },
+    { key: 'learning', label: '6. ความพิการทางการเรียนรู้' },
+    { key: 'autism', label: '7. ความพิการทางออทิสติก' },
   ];
 
   // DOM Elements
