@@ -1,14 +1,8 @@
 /**
- * Cloudflare Pages Function: /api/admin
- * จัดการระบบยืนยันตัวตนผู้ดูแลระบบ (HMAC-SHA256 Signed HttpOnly Cookie)
- * และทำหน้าที่เป็น Proxy ปลอดภัยส่งคำสั่ง Admin ไปยัง Google Apps Script
- *
- * Environment Variables (Secret) ที่ต้องตั้งบน Cloudflare Pages:
- * - GAS_WEB_APP_URL      : URL ของ Google Apps Script Web App
- * - ADMIN_API_KEY        : คีย์ลับที่ต้องตรงกับ Script Property ใน Apps Script
- * - ADMIN_PASSWORD       : รหัสผ่านเข้าสู่ระบบหลังบ้าน
- * - ADMIN_SESSION_SECRET : คีย์ลับสำหรับลงลายมือชื่อ Session Cookie
- * - ADMIN_USERNAME       : (ทางเลือก) ชื่อผู้ใช้เริ่มต้นคือ "admin"
+ * Cloudflare Pages Function: /api/admin (v4 Full Admin Suite)
+ * - ยืนยันตัวตนกับ Google Apps Script (Salted SHA-256 Users + Bootstrap จาก ADMIN_PASSWORD)
+ * - ออก Session Cookie (HMAC-SHA256 Signed HttpOnly; Secure; SameSite=Strict)
+ * - ส่งต่อคำสั่ง Admin ทั้งหมดพร้อมแนบ actorUsername และ ADMIN_API_KEY ฝั่งเซิร์ฟเวอร์
  */
 
 const COOKIE_NAME = 'sed_admin_session';
@@ -22,10 +16,25 @@ export async function onRequestGet(context) {
   const session = await verifySessionCookie(request, env);
 
   if (action === 'session') {
+    if (!session) {
+      return jsonResponse({ status: 'success', authenticated: false, user: null });
+    }
+    const me = await callGas(env, {
+      action: 'admin_me',
+      actorUsername: session.username,
+    });
+    if (!me.ok || !me.data || me.data.status !== 'success') {
+      const expired = buildCookie(COOKIE_NAME, '', 0, urlIsHttps(request.url));
+      return jsonResponse(
+        { status: 'success', authenticated: false, user: null },
+        200,
+        { 'Set-Cookie': expired }
+      );
+    }
     return jsonResponse({
       status: 'success',
-      authenticated: Boolean(session),
-      username: session ? session.username : null,
+      authenticated: true,
+      user: me.data.user,
     });
   }
 
@@ -37,7 +46,10 @@ export async function onRequestGet(context) {
   }
 
   if (action === 'list') {
-    return forwardToGas(env, { action: 'admin_list' });
+    return forwardToGas(env, {
+      action: 'admin_list',
+      actorUsername: session.username,
+    });
   }
 
   return jsonResponse({ status: 'error', message: 'ไม่รองรับคำสั่งที่ระบุ' }, 400);
@@ -55,41 +67,48 @@ export async function onRequestPost(context) {
 
   const action = String(body && body.action ? body.action : '');
 
-  // 1. เข้าสู่ระบบ
+  // 1. เข้าสู่ระบบผ่าน Apps Script (รองรับเปลี่ยนรหัสผ่านและหลายบัญชี)
   if (action === 'login') {
-    const expectedUser = (env.ADMIN_USERNAME || 'admin').trim();
-    const expectedPass = env.ADMIN_PASSWORD || '';
     const sessionSecret = env.ADMIN_SESSION_SECRET || env.ADMIN_API_KEY || '';
-
-    if (!expectedPass || !sessionSecret) {
+    if (!sessionSecret || !env.GAS_WEB_APP_URL || !env.ADMIN_API_KEY) {
       return jsonResponse(
-        { status: 'error', message: 'ยังไม่ได้ตั้งค่ารหัสผ่านผู้ดูแลระบบ (ADMIN_PASSWORD) บน Cloudflare Pages' },
+        { status: 'error', message: 'ยังไม่ได้ตั้งค่าตัวแปรระบบ Admin บน Cloudflare Pages ให้ครบถ้วน' },
         500
       );
     }
 
-    const inputUser = String(body.username || '').trim();
+    const inputUser = String(body.username || '').trim().toLowerCase();
     const inputPass = String(body.password || '');
+    if (!inputUser || !inputPass) {
+      return jsonResponse({ status: 'error', message: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' }, 400);
+    }
 
-    const userOk = timingSafeEqual(inputUser, expectedUser);
-    const passOk = timingSafeEqual(inputPass, expectedPass);
+    const gasRes = await callGas(env, {
+      action: 'admin_login',
+      username: inputUser,
+      password: inputPass,
+      bootstrapPassword: env.ADMIN_PASSWORD || '',
+    });
 
-    if (!userOk || !passOk) {
+    if (!gasRes.ok || !gasRes.data || gasRes.data.status !== 'success' || !gasRes.data.user) {
       return jsonResponse(
-        { status: 'error', message: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' },
+        {
+          status: 'error',
+          message: (gasRes.data && gasRes.data.message) || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+        },
         401
       );
     }
 
-    const token = await createSessionToken(expectedUser, sessionSecret);
-    const isSecure = urlIsHttps(request.url);
-    const cookie = buildCookie(COOKIE_NAME, token, SESSION_TTL_SECONDS, isSecure);
+    const user = gasRes.data.user;
+    const token = await createSessionToken(user.username, user.role, sessionSecret);
+    const cookie = buildCookie(COOKIE_NAME, token, SESSION_TTL_SECONDS, urlIsHttps(request.url));
 
     return jsonResponse(
       {
         status: 'success',
         message: 'เข้าสู่ระบบสำเร็จ',
-        username: expectedUser,
+        user,
       },
       200,
       { 'Set-Cookie': cookie }
@@ -98,8 +117,7 @@ export async function onRequestPost(context) {
 
   // 2. ออกจากระบบ
   if (action === 'logout') {
-    const isSecure = urlIsHttps(request.url);
-    const expiredCookie = buildCookie(COOKIE_NAME, '', 0, isSecure);
+    const expiredCookie = buildCookie(COOKIE_NAME, '', 0, urlIsHttps(request.url));
     return jsonResponse(
       { status: 'success', message: 'ออกจากระบบเรียบร้อยแล้ว' },
       200,
@@ -107,7 +125,7 @@ export async function onRequestPost(context) {
     );
   }
 
-  // 3. คำสั่งที่ต้องผ่านการยืนยันตัวตนแล้วเท่านั้น
+  // 3. คำสั่งหลังบ้านที่ต้องล็อกอินก่อน
   const session = await verifySessionCookie(request, env);
   if (!session) {
     return jsonResponse(
@@ -121,6 +139,12 @@ export async function onRequestPost(context) {
     create: 'admin_create',
     update: 'admin_update',
     delete: 'admin_delete',
+    bulk_delete: 'admin_bulk_delete',
+    update_profile: 'admin_update_profile',
+    change_password: 'admin_change_password',
+    user_create: 'admin_user_create',
+    user_update: 'admin_user_update',
+    user_delete: 'admin_user_delete',
     update_settings: 'admin_update_settings',
     repair_sheets: 'admin_repair_sheets',
   };
@@ -130,37 +154,29 @@ export async function onRequestPost(context) {
     return jsonResponse({ status: 'error', message: `ไม่รองรับคำสั่ง: ${action}` }, 400);
   }
 
-  const forwardPayload = {
+  return forwardToGas(env, {
     ...body,
     action: gasAction,
-  };
-  return forwardToGas(env, forwardPayload);
+    actorUsername: session.username,
+  });
 }
 
-async function forwardToGas(env, payload) {
+async function callGas(env, payload) {
   const gasUrl = env.GAS_WEB_APP_URL;
   const adminKey = env.ADMIN_API_KEY;
-
   if (!gasUrl || !adminKey) {
-    return jsonResponse(
-      {
-        status: 'error',
-        message: 'ยังไม่ได้ตั้งค่า GAS_WEB_APP_URL หรือ ADMIN_API_KEY บน Cloudflare Pages',
-      },
-      500
-    );
+    return {
+      ok: false,
+      status: 500,
+      data: { status: 'error', message: 'ยังไม่ได้ตั้งค่า GAS_WEB_APP_URL หรือ ADMIN_API_KEY' },
+    };
   }
 
   try {
     const upstream = await fetch(gasUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify({
-        ...payload,
-        adminKey,
-      }),
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ ...payload, adminKey }),
       redirect: 'follow',
     });
 
@@ -169,31 +185,33 @@ async function forwardToGas(env, payload) {
     try {
       parsed = JSON.parse(text);
     } catch {
-      return jsonResponse(
-        {
-          status: 'error',
-          message: 'ฐานข้อมูล Google Apps Script ส่งผลลัพธ์ไม่ถูกต้อง กรุณาตรวจสอบการ Deploy',
-        },
-        502
-      );
+      return {
+        ok: false,
+        status: 502,
+        data: { status: 'error', message: 'ฐานข้อมูล Google Apps Script ส่งผลลัพธ์ไม่ถูกต้อง' },
+      };
     }
 
     const status = parsed.status === 'success' ? 200 : parsed.code === 'UNAUTHORIZED' ? 403 : 400;
-    return jsonResponse(parsed, status);
+    return { ok: parsed.status === 'success', status, data: parsed };
   } catch (err) {
-    return jsonResponse(
-      {
-        status: 'error',
-        message: `ไม่สามารถเชื่อมต่อ Google Apps Script ได้: ${err.message}`,
-      },
-      502
-    );
+    return {
+      ok: false,
+      status: 502,
+      data: { status: 'error', message: `เชื่อมต่อ Google Apps Script ไม่สำเร็จ: ${err.message}` },
+    };
   }
 }
 
-async function createSessionToken(username, secret) {
+async function forwardToGas(env, payload) {
+  const result = await callGas(env, payload);
+  return jsonResponse(result.data, result.status);
+}
+
+async function createSessionToken(username, role, secret) {
   const payload = {
     u: username,
+    r: role || 'staff',
     exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
   };
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
@@ -221,7 +239,7 @@ async function verifySessionCookie(request, env) {
     const payload = JSON.parse(base64UrlDecode(encodedPayload));
     if (!payload || !payload.u || !payload.exp) return null;
     if (Math.floor(Date.now() / 1000) > Number(payload.exp)) return null;
-    return { username: String(payload.u) };
+    return { username: String(payload.u), role: String(payload.r || 'staff') };
   } catch {
     return null;
   }
@@ -241,8 +259,7 @@ async function hmacSign(message, secret) {
 }
 
 function base64UrlEncode(str) {
-  const bytes = new TextEncoder().encode(str);
-  return bytesToBase64Url(bytes);
+  return bytesToBase64Url(new TextEncoder().encode(str));
 }
 
 function base64UrlDecode(b64url) {
@@ -254,9 +271,7 @@ function base64UrlDecode(b64url) {
 
 function bytesToBase64Url(bytes) {
   let bin = '';
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -265,9 +280,7 @@ function parseCookies(header) {
   header.split(';').forEach((pair) => {
     const idx = pair.indexOf('=');
     if (idx > 0) {
-      const k = pair.slice(0, idx).trim();
-      const v = pair.slice(idx + 1).trim();
-      out[k] = decodeURIComponent(v);
+      out[pair.slice(0, idx).trim()] = decodeURIComponent(pair.slice(idx + 1).trim());
     }
   });
   return out;
@@ -299,9 +312,7 @@ function timingSafeEqual(a, b) {
   const len = Math.max(strA.length, strB.length);
   let diff = strA.length ^ strB.length;
   for (let i = 0; i < len; i++) {
-    const ca = i < strA.length ? strA.charCodeAt(i) : 0;
-    const cb = i < strB.length ? strB.charCodeAt(i) : 0;
-    diff |= ca ^ cb;
+    diff |= (i < strA.length ? strA.charCodeAt(i) : 0) ^ (i < strB.length ? strB.charCodeAt(i) : 0);
   }
   return diff === 0;
 }

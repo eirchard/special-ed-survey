@@ -495,6 +495,11 @@
       if (json && json.status === 'success' && json.data) {
         updateStatsDisplay(json.data);
         const closedBanner = document.getElementById('surveyClosedBanner');
+        const announcementBanner = document.getElementById('announcementBanner');
+        if (announcementBanner && json.data.announcement) {
+          announcementBanner.textContent = `ประกาศ: ${json.data.announcement}`;
+          announcementBanner.classList.remove('hidden');
+        }
         if (json.data.surveyOpen === false) {
           apiStatusDot.classList.add('offline');
           apiStatusText.textContent = 'ปิดรับการส่งข้อมูลชั่วคราว';

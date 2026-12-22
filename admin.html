@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>ระบบผู้ดูแลระบบ (Admin) | ระบบสำรวจข้อมูลผู้เรียนพิการ</title>
+  <title>ระบบผู้ดูแลระบบ (Admin Console) | ระบบสำรวจข้อมูลผู้เรียนพิการ</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,26 +17,19 @@
   <section id="loginView" class="login-screen">
     <div class="login-card">
       <div class="login-brand">
-        <div class="brand-icon" aria-hidden="true">⚙</div>
+        <div class="brand-icon" aria-hidden="true">สศ</div>
         <h1>ระบบผู้ดูแลระบบ (Admin)</h1>
-        <p>จัดการข้อมูลสำรวจผู้เรียนพิการ • การศึกษาพิเศษและความเสมอภาคทางการศึกษา</p>
+        <p>ศูนย์จัดการข้อมูลสำรวจผู้เรียนพิการ • การศึกษาพิเศษและความเสมอภาคทางการศึกษา</p>
       </div>
 
       <form id="loginForm" novalidate>
         <div class="form-group">
-          <label for="loginUsername">ชื่อผู้ใช้</label>
-          <input
-            type="text"
-            id="loginUsername"
-            name="username"
-            value="admin"
-            autocomplete="username"
-            required
-          />
+          <label for="loginUsername">ชื่อผู้ใช้ (Username)</label>
+          <input type="text" id="loginUsername" name="username" value="admin" autocomplete="username" required />
         </div>
 
         <div class="form-group">
-          <label for="loginPassword">รหัสผ่าน</label>
+          <label for="loginPassword">รหัสผ่าน (Password)</label>
           <div class="password-wrap">
             <input
               type="password"
@@ -46,9 +39,7 @@
               autocomplete="current-password"
               required
             />
-            <button type="button" class="toggle-pass-btn" id="togglePassBtn" aria-label="แสดงหรือซ่อนรหัสผ่าน">
-              แสดง
-            </button>
+            <button type="button" class="toggle-pass-btn" data-toggle-pass="loginPassword">แสดง</button>
           </div>
         </div>
 
@@ -66,7 +57,7 @@
     </div>
   </section>
 
-  <!-- พื้นที่ทำงานหลักของ Admin -->
+  <!-- พื้นที่ทำงานหลัก Admin Console -->
   <div id="adminApp" class="admin-shell hidden">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
@@ -74,13 +65,14 @@
           <span class="logo-mark">สศ</span>
           <div>
             <strong>Admin Console</strong>
-            <small>สำรวจผู้เรียนพิการ (7 ประเภท พม.)</small>
+            <small>ระบบสำรวจผู้เรียนพิการ (พม.)</small>
           </div>
         </div>
         <button type="button" class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="ปิดเมนู">✕</button>
       </div>
 
       <nav class="sidebar-nav" aria-label="เมนูผู้ดูแลระบบ">
+        <div class="nav-group-label">ภาพรวมและข้อมูลสำรวจ</div>
         <button type="button" class="nav-item active" data-tab="dashboard">
           <span class="nav-icon">📊</span>
           <span>แดชบอร์ดภาพรวม</span>
@@ -90,9 +82,31 @@
           <span>จัดการข้อมูลสำรวจ</span>
           <span class="nav-badge" id="navRecordCount">0</span>
         </button>
-        <button type="button" class="nav-item" data-tab="tools">
-          <span class="nav-icon">🛠️</span>
-          <span>เครื่องมือและการตั้งค่า</span>
+        <button type="button" class="nav-item" data-tab="directory">
+          <span class="nav-icon">📞</span>
+          <span>ทำเนียบผู้ประสานงาน</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="reports">
+          <span class="nav-icon">📈</span>
+          <span>รายงานและส่งออกข้อมูล</span>
+        </button>
+
+        <div class="nav-group-label">ผู้ดูแลและระบบ</div>
+        <button type="button" class="nav-item" data-tab="logs">
+          <span class="nav-icon">📜</span>
+          <span>ประวัติการใช้งาน</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="users" id="navUsersBtn">
+          <span class="nav-icon">👥</span>
+          <span>จัดการผู้ดูแลระบบ</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="profile">
+          <span class="nav-icon">👤</span>
+          <span>ข้อมูลส่วนตัวและรหัสผ่าน</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="settings">
+          <span class="nav-icon">⚙️</span>
+          <span>ตั้งค่าระบบและฐานข้อมูล</span>
         </button>
       </nav>
 
@@ -119,16 +133,36 @@
         </div>
 
         <div class="topbar-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn">↻ รีเฟรชข้อมูล</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="refreshBtn">↻ รีเฟรช</button>
           <button type="button" class="btn btn-secondary btn-sm" id="topExportBtn">⬇ Export CSV</button>
           <button type="button" class="btn btn-primary btn-sm" id="topAddBtn">+ เพิ่มข้อมูล</button>
+
+          <button type="button" class="profile-chip" id="topbarProfileBtn" title="จัดการข้อมูลส่วนตัวและรหัสผ่าน">
+            <span class="avatar-circle" id="topbarAvatar">A</span>
+            <span class="profile-chip-info">
+              <strong id="topbarUserName">ผู้ดูแลระบบ</strong>
+              <small id="topbarUserRole">Super Admin</small>
+            </span>
+          </button>
         </div>
       </header>
 
       <div id="toastBanner" class="toast hidden" role="status" aria-live="polite"></div>
 
-      <!-- TAB 1: DASHBOARD -->
+      <!-- TAB 1: แดชบอร์ดภาพรวม -->
       <section id="tab-dashboard" class="tab-panel">
+        <div class="welcome-banner">
+          <div>
+            <span class="welcome-tag">ระบบบริหารจัดการข้อมูลผู้เรียนพิการ • 7 ประเภทตาม พม.</span>
+            <h3 id="welcomeHeading">สวัสดี, ผู้ดูแลระบบหลัก</h3>
+            <p id="welcomeSub">ภาพรวมข้อมูลสำรวจล่าสุดจากทุกสถานศึกษาแบบเรียลไทม์ผ่าน Google Sheets</p>
+          </div>
+          <div class="welcome-actions">
+            <button type="button" class="btn btn-white btn-sm" id="welcomeAddBtn">+ บันทึกข้อมูลใหม่</button>
+            <button type="button" class="btn btn-glass btn-sm" id="welcomeProfileBtn">👤 โปรไฟล์ / รหัสผ่าน</button>
+          </div>
+        </div>
+
         <div class="filter-bar card">
           <div class="filter-group">
             <label for="dashFilterYear">กรองปีการศึกษา / ภาคเรียน</label>
@@ -150,29 +184,41 @@
 
         <div class="kpi-grid">
           <div class="kpi-card">
-            <span class="kpi-label">หน่วยงานที่ส่งข้อมูล</span>
+            <div class="kpi-top">
+              <span class="kpi-label">หน่วยงานที่ส่งข้อมูล</span>
+              <span class="kpi-icon">🏫</span>
+            </div>
             <strong class="kpi-value" id="kpiSubmissions">0</strong>
             <span class="kpi-sub">แห่ง</span>
           </div>
           <div class="kpi-card accent-teal">
-            <span class="kpi-label">ผู้เรียนพิการรวมทั้งหมด</span>
+            <div class="kpi-top">
+              <span class="kpi-label">ผู้เรียนพิการรวมทั้งหมด</span>
+              <span class="kpi-icon">🎓</span>
+            </div>
             <strong class="kpi-value" id="kpiTotalStudents">0</strong>
             <span class="kpi-sub">คน</span>
           </div>
           <div class="kpi-card accent-blue">
-            <span class="kpi-label">สัดส่วน ชาย / หญิง</span>
+            <div class="kpi-top">
+              <span class="kpi-label">สัดส่วน ชาย / หญิง</span>
+              <span class="kpi-icon">⚖️</span>
+            </div>
             <strong class="kpi-value" id="kpiGenderRatio">0 / 0</strong>
             <span class="kpi-sub" id="kpiGenderPct">ชาย 0% • หญิง 0%</span>
           </div>
           <div class="kpi-card accent-amber">
-            <span class="kpi-label">ครอบคลุมพื้นที่</span>
+            <div class="kpi-top">
+              <span class="kpi-label">ครอบคลุมพื้นที่</span>
+              <span class="kpi-icon">🗺️</span>
+            </div>
             <strong class="kpi-value" id="kpiProvinces">0</strong>
             <span class="kpi-sub">จาก 77 จังหวัด</span>
           </div>
         </div>
 
         <div class="charts-grid">
-          <div class="card chart-card chart-wide">
+          <div class="card chart-card">
             <div class="card-title-row">
               <h3>จำนวนผู้เรียนพิการแยกตาม 7 ประเภท (ตาม พม.)</h3>
               <span class="pill-tag">ข้อมูลสดจาก Google Sheet</span>
@@ -188,6 +234,10 @@
             </div>
             <div class="chart-box chart-box-sm">
               <canvas id="genderDoughnutChart"></canvas>
+              <div id="genderEmptyState" class="chart-empty hidden">
+                <span>ยังไม่มีข้อมูลผู้เรียน</span>
+                <small>กราฟจะแสดงอัตโนมัติเมื่อมีข้อมูลบันทึก</small>
+              </div>
             </div>
           </div>
         </div>
@@ -195,7 +245,7 @@
         <div class="dashboard-bottom-grid">
           <div class="card">
             <div class="card-title-row">
-              <h3>สรุปยอดรายจังหวัด (เรียงตามจำนวนผู้เรียน)</h3>
+              <h3>สรุปยอดรายจังหวัด</h3>
             </div>
             <div class="table-wrap">
               <table class="data-table compact-table">
@@ -204,7 +254,7 @@
                     <th>อันดับ</th>
                     <th>จังหวัด</th>
                     <th class="text-right">หน่วยงาน</th>
-                    <th class="text-right">ผู้เรียนรวม (คน)</th>
+                    <th class="text-right">ผู้เรียนรวม</th>
                   </tr>
                 </thead>
                 <tbody id="provinceBreakdownBody"></tbody>
@@ -222,7 +272,7 @@
         </div>
       </section>
 
-      <!-- TAB 2: MANAGE RECORDS (CRUD) -->
+      <!-- TAB 2: จัดการข้อมูลสำรวจ (CRUD + Bulk Actions + Pagination) -->
       <section id="tab-records" class="tab-panel hidden">
         <div class="card toolbar-card">
           <div class="toolbar-grid">
@@ -234,21 +284,14 @@
                 placeholder="ค้นหาชื่อสถานศึกษา, รหัสอ้างอิง, ชื่อ/เบอร์โทรหัวหน้าฯ หรือเจ้าหน้าที่..."
               />
             </div>
-
             <div class="form-group">
               <label for="filterProvince">จังหวัด</label>
-              <select id="filterProvince">
-                <option value="">ทุกจังหวัด</option>
-              </select>
+              <select id="filterProvince"><option value="">ทุกจังหวัด</option></select>
             </div>
-
             <div class="form-group">
               <label for="filterYear">ปีการศึกษา / ภาคเรียน</label>
-              <select id="filterYear">
-                <option value="">ทั้งหมด</option>
-              </select>
+              <select id="filterYear"><option value="">ทั้งหมด</option></select>
             </div>
-
             <div class="form-group">
               <label for="sortBy">เรียงลำดับ</label>
               <select id="sortBy">
@@ -264,8 +307,22 @@
           <div class="toolbar-meta">
             <span>แสดงผล <strong id="filteredCount">0</strong> จากทั้งหมด <strong id="totalCount">0</strong> รายการ</span>
             <div class="toolbar-meta-actions">
+              <select id="pageSizeSelect" class="select-compact" aria-label="จำนวนรายการต่อหน้า">
+                <option value="10">10 รายการ/หน้า</option>
+                <option value="25" selected>25 รายการ/หน้า</option>
+                <option value="50">50 รายการ/หน้า</option>
+              </select>
               <button type="button" class="btn btn-ghost btn-sm" id="clearFiltersBtn">ล้างตัวกรอง</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="exportFilteredBtn">⬇ Export รายการที่กรอง (CSV)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="exportFilteredBtn">⬇ Export ที่กรอง</button>
+            </div>
+          </div>
+
+          <div id="bulkActionBar" class="bulk-bar hidden">
+            <span>เลือกไว้ <strong id="bulkSelectedCount">0</strong> รายการ</span>
+            <div class="bulk-bar-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="bulkExportBtn">⬇ Export เฉพาะที่เลือก</button>
+              <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn">🗑 ลบรายการที่เลือก</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="bulkClearBtn">ยกเลิกการเลือก</button>
             </div>
           </div>
         </div>
@@ -275,6 +332,9 @@
             <table class="data-table">
               <thead>
                 <tr>
+                  <th class="col-check">
+                    <input type="checkbox" id="selectAllCheckbox" aria-label="เลือกทั้งหมดในหน้านี้" />
+                  </th>
                   <th>รหัส / วันเวลา</th>
                   <th>สถานศึกษา / หน่วยงาน</th>
                   <th>จังหวัด / ปีการศึกษา</th>
@@ -287,66 +347,311 @@
               <tbody id="recordsTableBody"></tbody>
             </table>
           </div>
+          <div class="pagination-bar" id="paginationBar"></div>
         </div>
       </section>
 
-      <!-- TAB 3: TOOLS & SETTINGS -->
-      <section id="tab-tools" class="tab-panel hidden">
-        <div class="tools-grid">
-          <div class="card">
-            <div class="card-title-row">
-              <h3>ควบคุมการเปิด–ปิดรับแบบสำรวจ</h3>
+      <!-- TAB 3: ทำเนียบผู้ประสานงาน -->
+      <section id="tab-directory" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar-grid toolbar-grid-3">
+            <div class="form-group">
+              <label for="dirSearchInput">ค้นหาผู้ประสานงาน</label>
+              <input type="search" id="dirSearchInput" placeholder="ชื่อ-นามสกุล, เบอร์โทรศัพท์, สถานศึกษา..." />
             </div>
-            <p class="muted-desc">
-              สามารถเปิดหรือปิดการส่งข้อมูลจากหน้าเว็บสาธารณะได้ทันที เมื่อปิดรับข้อมูล หน้าแรกจะแสดงข้อความแจ้งเตือนและระงับปุ่มบันทึก
-            </p>
+            <div class="form-group">
+              <label for="dirProvinceFilter">จังหวัด</label>
+              <select id="dirProvinceFilter"><option value="">ทุกจังหวัด</option></select>
+            </div>
+            <div class="form-group">
+              <label for="dirRoleFilter">บทบาท</label>
+              <select id="dirRoleFilter">
+                <option value="">ทั้งหมด (หัวหน้าฯ และเจ้าหน้าที่)</option>
+                <option value="head">เฉพาะหัวหน้าการศึกษาพิเศษฯ</option>
+                <option value="officer">เฉพาะเจ้าหน้าที่ผู้รับผิดชอบ</option>
+              </select>
+            </div>
+          </div>
+          <div class="toolbar-meta">
+            <span>พบผู้ประสานงาน <strong id="dirCount">0</strong> รายการ</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="exportDirectoryBtn">⬇ Export ทำเนียบเบอร์โทร (CSV)</button>
+          </div>
+        </div>
 
-            <form id="settingsForm" class="settings-form">
-              <label class="switch-row">
-                <input type="checkbox" id="settingSurveyOpen" checked />
-                <span class="switch-slider"></span>
-                <span class="switch-label" id="settingSurveyOpenLabel">เปิดรับข้อมูลแบบสำรวจตามปกติ</span>
-              </label>
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>บทบาท</th>
+                  <th>ชื่อ - นามสกุล / ตำแหน่ง</th>
+                  <th>เบอร์โทรศัพท์</th>
+                  <th>อีเมล / LINE</th>
+                  <th>สถานศึกษา / จังหวัด</th>
+                </tr>
+              </thead>
+              <tbody id="directoryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-              <div class="form-group">
-                <label for="settingClosedMessage">ข้อความแจ้งเตือนเมื่อปิดรับแบบสำรวจ</label>
-                <textarea id="settingClosedMessage" rows="3" placeholder="เช่น ขณะนี้ปิดรับข้อมูลสำรวจชั่วคราว กรุณาติดต่อผู้ดูแลระบบ"></textarea>
+      <!-- TAB 4: รายงานและส่งออกข้อมูล -->
+      <section id="tab-reports" class="tab-panel hidden">
+        <div class="report-actions-grid">
+          <button type="button" class="tool-action-btn" id="repExportCsvBtn">
+            <span class="tool-icon">📥</span>
+            <div>
+              <strong>Export ข้อมูลสำรวจทั้งหมด (CSV / Excel)</strong>
+              <small>รองรับภาษาไทยสมบูรณ์ เปิดใช้งานใน Microsoft Excel ได้ทันที</small>
+            </div>
+          </button>
+          <button type="button" class="tool-action-btn" id="repExportDirBtn">
+            <span class="tool-icon">📞</span>
+            <div>
+              <strong>Export ทำเนียบเบอร์โทรผู้ประสานงาน (CSV)</strong>
+              <small>รายชื่อและเบอร์โทรหัวหน้าฯ และเจ้าหน้าที่แยกเป็นรายบุคคล</small>
+            </div>
+          </button>
+          <button type="button" class="tool-action-btn" id="repExportJsonBtn">
+            <span class="tool-icon">💾</span>
+            <div>
+              <strong>สำรองข้อมูลทั้งระบบ (JSON Backup)</strong>
+              <small>ดาวน์โหลดข้อมูลดิบทั้งหมดเก็บสำรองไว้ในเครื่อง</small>
+            </div>
+          </button>
+          <button type="button" class="tool-action-btn" id="repPrintBtn">
+            <span class="tool-icon">🖨️</span>
+            <div>
+              <strong>พิมพ์รายงานสรุปผู้บริหาร / บันทึก PDF</strong>
+              <small>จัดรูปแบบพร้อมกราฟและตารางสำหรับเสนอผู้บริหาร</small>
+            </div>
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-title-row">
+            <h3>ตารางสรุปยอดผู้เรียนพิการ 7 ประเภท (ตาม พม.) พร้อมร้อยละ</h3>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ประเภทความพิการ (พม.)</th>
+                  <th class="text-right">จำนวน (คน)</th>
+                  <th class="text-right">ร้อยละ (%)</th>
+                  <th style="width: 240px;">สัดส่วน</th>
+                </tr>
+              </thead>
+              <tbody id="reportDisabilityBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ประวัติการใช้งาน (Audit Log) -->
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="card">
+          <div class="toolbar-grid toolbar-grid-2">
+            <div class="form-group">
+              <label for="logSearchInput">ค้นหาประวัติการใช้งาน</label>
+              <input type="search" id="logSearchInput" placeholder="ค้นหาผู้ดำเนินการ, รหัสอ้างอิง, รายละเอียด..." />
+            </div>
+            <div class="form-group">
+              <label for="logTypeFilter">ประเภทกิจกรรม</label>
+              <select id="logTypeFilter">
+                <option value="">ทุกกิจกรรม</option>
+                <option value="เข้าสู่ระบบ">เข้าสู่ระบบ</option>
+                <option value="เพิ่มข้อมูล">เพิ่มข้อมูล</option>
+                <option value="แก้ไขข้อมูล">แก้ไขข้อมูล</option>
+                <option value="ลบข้อมูล">ลบข้อมูล</option>
+                <option value="ลบหลายรายการ">ลบหลายรายการ</option>
+                <option value="แก้ไขข้อมูลส่วนตัว">แก้ไขข้อมูลส่วนตัว</option>
+                <option value="เปลี่ยนรหัสผ่าน">เปลี่ยนรหัสผ่าน</option>
+                <option value="ตั้งค่าระบบ">ตั้งค่าระบบ</option>
+                <option value="เพิ่มผู้ดูแลระบบ">เพิ่มผู้ดูแลระบบ</option>
+                <option value="แก้ไขผู้ดูแลระบบ">แก้ไขผู้ดูแลระบบ</option>
+                <option value="ลบผู้ดูแลระบบ">ลบผู้ดูแลระบบ</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>วันเวลา</th>
+                  <th>ผู้ดำเนินการ</th>
+                  <th>กิจกรรม</th>
+                  <th>เป้าหมาย</th>
+                  <th>รายละเอียด</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: จัดการผู้ดูแลระบบ (Admin Users) -->
+      <section id="tab-users" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-title-row">
+            <div>
+              <h3>บัญชีผู้ดูแลระบบทั้งหมด</h3>
+              <p class="muted-desc" style="margin: 4px 0 0;">เพิ่ม แก้ไข ระงับการใช้งาน หรือรีเซ็ตรหัสผ่านบัญชีผู้ดูแลระบบ (รหัสผ่านถูกเข้ารหัสแบบ Salted SHA-256)</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="addAdminUserBtn">+ เพิ่มผู้ดูแลระบบ</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ชื่อผู้ใช้</th>
+                  <th>ชื่อ - นามสกุล / ตำแหน่ง</th>
+                  <th>ติดต่อ</th>
+                  <th>สิทธิ์</th>
+                  <th>สถานะ</th>
+                  <th>เข้าสู่ระบบล่าสุด</th>
+                  <th class="text-center">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: ข้อมูลส่วนตัวและรหัสผ่าน (Profile & Password) -->
+      <section id="tab-profile" class="tab-panel hidden">
+        <div class="profile-layout">
+          <div class="card">
+            <div class="profile-hero">
+              <div class="avatar-lg" id="profileAvatarLg">A</div>
+              <div>
+                <h3 id="profileDisplayName">ผู้ดูแลระบบหลัก</h3>
+                <div class="profile-meta-pills">
+                  <span class="role-badge" id="profileRoleBadge">ผู้ดูแลระบบหลัก (Super Admin)</span>
+                  <span class="meta-text" id="profileUsernameText">@admin</span>
+                </div>
+                <small class="meta-text" id="profileLastLoginText">เข้าสู่ระบบล่าสุด: -</small>
+              </div>
+            </div>
+
+            <form id="profileForm" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="profFullName">ชื่อ - นามสกุล <span class="req">*</span></label>
+                  <input type="text" id="profFullName" required placeholder="เช่น นายสมชาย ใจดี" />
+                </div>
+                <div class="form-group">
+                  <label for="profPosition">ตำแหน่ง</label>
+                  <input type="text" id="profPosition" placeholder="เช่น หัวหน้ากลุ่มการศึกษาพิเศษฯ" />
+                </div>
+                <div class="form-group">
+                  <label for="profDepartment">หน่วยงาน / สังกัด</label>
+                  <input type="text" id="profDepartment" placeholder="เช่น วิทยาลัยการอาชีพนครยะลา" />
+                </div>
+                <div class="form-group">
+                  <label for="profPhone">เบอร์โทรศัพท์</label>
+                  <input type="tel" id="profPhone" placeholder="08X-XXX-XXXX" />
+                </div>
+                <div class="form-group col-span-2">
+                  <label for="profEmail">อีเมลติดต่อ</label>
+                  <input type="email" id="profEmail" placeholder="name@example.com" />
+                </div>
               </div>
 
-              <button type="submit" class="btn btn-primary" id="saveSettingsBtn">บันทึกการตั้งค่าสถานะ</button>
+              <div id="profileError" class="alert alert-error hidden" role="alert"></div>
+              <button type="submit" class="btn btn-primary" id="saveProfileBtn">บันทึกข้อมูลส่วนตัว</button>
             </form>
           </div>
 
           <div class="card">
             <div class="card-title-row">
-              <h3>เครื่องมือส่งออกและฐานข้อมูล Google Sheet</h3>
+              <h3>เปลี่ยนรหัสผ่านเข้าสู่ระบบ</h3>
+              <span class="pill-tag">Salted SHA-256</span>
             </div>
             <p class="muted-desc">
-              จัดการข้อมูลฐานระบบ ส่งออกเป็นไฟล์ Excel/CSV หรือเปิดดูสเปรดชีตต้นทางโดยตรง
+              เปลี่ยนรหัสผ่านสำหรับบัญชีของคุณได้ทันที มีผลในครั้งถัดไปที่เข้าสู่ระบบ แนะนำให้ใช้รหัสผ่านยาวอย่างน้อย 8 ตัวอักษรผสมตัวเลขและอักษรพิเศษ
             </p>
 
+            <form id="changePasswordForm" novalidate>
+              <div class="form-group">
+                <label for="currentPassword">รหัสผ่านเดิม <span class="req">*</span></label>
+                <div class="password-wrap">
+                  <input type="password" id="currentPassword" autocomplete="current-password" required />
+                  <button type="button" class="toggle-pass-btn" data-toggle-pass="currentPassword">แสดง</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="newPassword">รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร) <span class="req">*</span></label>
+                <div class="password-wrap">
+                  <input type="password" id="newPassword" autocomplete="new-password" required />
+                  <button type="button" class="toggle-pass-btn" data-toggle-pass="newPassword">แสดง</button>
+                </div>
+                <div class="strength-bar-wrap">
+                  <div class="strength-bar" id="passwordStrengthBar"></div>
+                </div>
+                <small class="meta-text" id="passwordStrengthText">ระดับความปลอดภัย: ยังไม่ได้กรอก</small>
+              </div>
+
+              <div class="form-group">
+                <label for="confirmNewPassword">ยืนยันรหัสผ่านใหม่ <span class="req">*</span></label>
+                <div class="password-wrap">
+                  <input type="password" id="confirmNewPassword" autocomplete="new-password" required />
+                  <button type="button" class="toggle-pass-btn" data-toggle-pass="confirmNewPassword">แสดง</button>
+                </div>
+              </div>
+
+              <div id="passwordError" class="alert alert-error hidden" role="alert"></div>
+              <button type="submit" class="btn btn-primary" id="savePasswordBtn">อัปเดตรหัสผ่านใหม่</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 8: ตั้งค่าระบบและฐานข้อมูล -->
+      <section id="tab-settings" class="tab-panel hidden">
+        <div class="tools-grid">
+          <div class="card">
+            <div class="card-title-row">
+              <h3>การเปิด–ปิดรับแบบสำรวจและประกาศหน้าแรก</h3>
+            </div>
+            <form id="settingsForm" class="settings-form">
+              <label class="switch-row">
+                <input type="checkbox" id="settingSurveyOpen" checked />
+                <span class="switch-label" id="settingSurveyOpenLabel">เปิดรับข้อมูลแบบสำรวจตามปกติ</span>
+              </label>
+
+              <div class="form-group">
+                <label for="settingAnnouncement">ข้อความประกาศบนหน้าแรก (ปล่อยว่างหากไม่ต้องการแสดง)</label>
+                <textarea id="settingAnnouncement" rows="2" placeholder="เช่น กรุณาส่งข้อมูลสำรวจภายในวันที่ 30 ธันวาคม 2569"></textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="settingClosedMessage">ข้อความแจ้งเตือนเมื่อปิดรับแบบสำรวจ</label>
+                <textarea id="settingClosedMessage" rows="2" placeholder="เช่น ขณะนี้ปิดรับข้อมูลสำรวจชั่วคราว กรุณาติดต่อผู้ดูแลระบบ"></textarea>
+              </div>
+
+              <button type="submit" class="btn btn-primary" id="saveSettingsBtn">บันทึกการตั้งค่าระบบ</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <h3>ฐานข้อมูล Google Sheet และการบำรุงรักษา</h3>
+            </div>
             <div class="tool-actions-stack">
-              <button type="button" class="tool-action-btn" id="toolExportAllBtn">
-                <span class="tool-icon">📥</span>
-                <div>
-                  <strong>ส่งออกข้อมูลทั้งหมดเป็น CSV (Excel)</strong>
-                  <small>รองรับภาษาไทย (UTF-8 BOM) เปิดใน Microsoft Excel ได้ทันที</small>
-                </div>
-              </button>
-
-              <button type="button" class="tool-action-btn" id="toolPrintReportBtn">
-                <span class="tool-icon">🖨️</span>
-                <div>
-                  <strong>พิมพ์รายงานสรุปภาพรวม / บันทึกเป็น PDF</strong>
-                  <small>สั่งพิมพ์กราฟ KPI และสรุปรายจังหวัดจากหน้าแดชบอร์ด</small>
-                </div>
-              </button>
-
               <a href="#" target="_blank" rel="noopener" class="tool-action-btn" id="toolOpenSheetLink">
                 <span class="tool-icon">📊</span>
                 <div>
                   <strong>เปิดไฟล์ Google Sheet ฐานข้อมูล</strong>
-                  <small>ดูชีต "ข้อมูลการสำรวจ" และ "สรุปภาพรวม" โดยตรงใน Google Drive</small>
+                  <small>เข้าถึงชีต ข้อมูลการสำรวจ, สรุปภาพรวม, ผู้ดูแลระบบ และประวัติการใช้งาน</small>
                 </div>
               </a>
 
@@ -354,21 +659,18 @@
                 <span class="tool-icon">🔧</span>
                 <div>
                   <strong>จัดรูปแบบหัวตารางและสูตรสรุป Google Sheet</strong>
-                  <small>รัน setupDatabase ใหม่เพื่อซ่อมหัวตาราง/สูตร (ไม่ลบข้อมูลเดิม)</small>
+                  <small>รัน setupDatabase เพื่อซ่อมหัวตาราง/สูตรทุกชีต (ไม่ลบข้อมูลเดิม)</small>
+                </div>
+              </button>
+
+              <button type="button" class="tool-action-btn" id="toolBackupJsonBtn">
+                <span class="tool-icon">💾</span>
+                <div>
+                  <strong>ดาวน์โหลดไฟล์สำรองข้อมูล (JSON)</strong>
+                  <small>สำรองข้อมูลการสำรวจและการตั้งค่าระบบทั้งหมด</small>
                 </div>
               </button>
             </div>
-          </div>
-
-          <div class="card col-span-2-tools">
-            <div class="card-title-row">
-              <h3>ความปลอดภัยและบัญชีผู้ดูแลระบบ</h3>
-            </div>
-            <p class="muted-desc">
-              รหัสผ่านผู้ดูแลระบบ (<code>ADMIN_PASSWORD</code>) และคีย์เชื่อมต่อหลังบ้าน (<code>ADMIN_API_KEY</code>) ถูกเข้ารหัสเก็บไว้ใน
-              <strong>Cloudflare Pages Environment Variables</strong> และ <strong>Google Apps Script Properties</strong> ไม่ได้เปิดเผยในโค้ดบน GitHub
-              หากต้องการเปลี่ยนรหัสผ่าน สามารถอัปเดตตัวแปร <code>ADMIN_PASSWORD</code> ในหน้าตั้งค่า Cloudflare Pages ของโปรเจกต์ <code>special-ed-survey</code> ได้ทันที
-            </p>
           </div>
         </div>
       </section>
@@ -393,7 +695,7 @@
     </div>
   </div>
 
-  <!-- MODAL: เพิ่ม / แก้ไขข้อมูล -->
+  <!-- MODAL: เพิ่ม / แก้ไขข้อมูลสำรวจ -->
   <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal-card modal-lg">
       <div class="modal-header">
@@ -406,7 +708,6 @@
 
       <form id="editForm" class="modal-body" novalidate>
         <input type="hidden" id="editRefId" />
-
         <div class="form-section-label">1. ข้อมูลสถานศึกษา / หน่วยงาน</div>
         <div class="form-grid">
           <div class="form-group">
@@ -415,9 +716,7 @@
           </div>
           <div class="form-group">
             <label for="editProvince">จังหวัด <span class="req">*</span></label>
-            <select id="editProvince" required>
-              <option value="">-- เลือกจังหวัด --</option>
-            </select>
+            <select id="editProvince" required><option value="">-- เลือกจังหวัด --</option></select>
           </div>
           <div class="form-group">
             <label for="editAcademicYear">ปีการศึกษา <span class="req">*</span></label>
@@ -451,60 +750,97 @@
             <input type="number" id="editFemale" min="0" value="0" />
           </div>
         </div>
-
         <div id="editDisabilityGrid" class="edit-disability-list"></div>
-        <div class="edit-total-bar">
-          รวมผู้เรียนพิการทั้งหมด: <strong id="editTotalStudents">0</strong> คน
-        </div>
+        <div class="edit-total-bar">รวมผู้เรียนพิการทั้งหมด: <strong id="editTotalStudents">0</strong> คน</div>
 
         <div class="form-section-label">3. หัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา</div>
         <div class="form-grid">
-          <div class="form-group">
-            <label for="editHeadName">ชื่อ - นามสกุล <span class="req">*</span></label>
-            <input type="text" id="editHeadName" required />
-          </div>
-          <div class="form-group">
-            <label for="editHeadPos">ตำแหน่ง</label>
-            <input type="text" id="editHeadPos" />
-          </div>
-          <div class="form-group">
-            <label for="editHeadPhone">เบอร์โทรศัพท์ <span class="req">*</span></label>
-            <input type="tel" id="editHeadPhone" placeholder="08X-XXX-XXXX" required />
-          </div>
-          <div class="form-group">
-            <label for="editHeadExtra">อีเมล / LINE ID</label>
-            <input type="text" id="editHeadExtra" />
-          </div>
+          <div class="form-group"><label for="editHeadName">ชื่อ - นามสกุล <span class="req">*</span></label><input type="text" id="editHeadName" required /></div>
+          <div class="form-group"><label for="editHeadPos">ตำแหน่ง</label><input type="text" id="editHeadPos" /></div>
+          <div class="form-group"><label for="editHeadPhone">เบอร์โทรศัพท์ <span class="req">*</span></label><input type="tel" id="editHeadPhone" placeholder="08X-XXX-XXXX" required /></div>
+          <div class="form-group"><label for="editHeadExtra">อีเมล / LINE ID</label><input type="text" id="editHeadExtra" /></div>
         </div>
 
         <div class="form-section-label">4. เจ้าหน้าที่ผู้รับผิดชอบ</div>
         <div class="form-grid">
-          <div class="form-group">
-            <label for="editOfficerName">ชื่อ - นามสกุล <span class="req">*</span></label>
-            <input type="text" id="editOfficerName" required />
-          </div>
-          <div class="form-group">
-            <label for="editOfficerPos">ตำแหน่ง</label>
-            <input type="text" id="editOfficerPos" />
-          </div>
-          <div class="form-group">
-            <label for="editOfficerPhone">เบอร์โทรศัพท์ <span class="req">*</span></label>
-            <input type="tel" id="editOfficerPhone" placeholder="08X-XXX-XXXX" required />
-          </div>
-          <div class="form-group">
-            <label for="editOfficerExtra">อีเมล / LINE ID</label>
-            <input type="text" id="editOfficerExtra" />
-          </div>
+          <div class="form-group"><label for="editOfficerName">ชื่อ - นามสกุล <span class="req">*</span></label><input type="text" id="editOfficerName" required /></div>
+          <div class="form-group"><label for="editOfficerPos">ตำแหน่ง</label><input type="text" id="editOfficerPos" /></div>
+          <div class="form-group"><label for="editOfficerPhone">เบอร์โทรศัพท์ <span class="req">*</span></label><input type="tel" id="editOfficerPhone" placeholder="08X-XXX-XXXX" required /></div>
+          <div class="form-group"><label for="editOfficerExtra">อีเมล / LINE ID</label><input type="text" id="editOfficerExtra" /></div>
         </div>
 
         <div id="editFormError" class="alert alert-error hidden" role="alert"></div>
-
         <div class="modal-footer modal-footer-inline">
           <button type="button" class="btn btn-ghost" data-close-modal="editModal">ยกเลิก</button>
           <button type="submit" class="btn btn-primary" id="saveEditBtn">
             <span class="spinner hidden" id="editSpinner" aria-hidden="true"></span>
             <span id="saveEditBtnText">บันทึกการเปลี่ยนแปลง</span>
           </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: เพิ่ม / แก้ไขบัญชีผู้ดูแลระบบ -->
+  <div id="adminUserModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adminUserModalTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <h3 id="adminUserModalTitle">เพิ่มผู้ดูแลระบบใหม่</h3>
+          <small id="adminUserModalSub">กำหนดสิทธิ์และรหัสผ่านเข้าสู่ระบบหลังบ้าน</small>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="adminUserModal" aria-label="ปิด">✕</button>
+      </div>
+      <form id="adminUserForm" class="modal-body" novalidate>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="auUsername">ชื่อผู้ใช้ (Username) <span class="req">*</span></label>
+            <input type="text" id="auUsername" placeholder="เช่น staff01" required />
+          </div>
+          <div class="form-group">
+            <label for="auFullName">ชื่อ - นามสกุล <span class="req">*</span></label>
+            <input type="text" id="auFullName" required />
+          </div>
+          <div class="form-group">
+            <label for="auPosition">ตำแหน่ง</label>
+            <input type="text" id="auPosition" />
+          </div>
+          <div class="form-group">
+            <label for="auDepartment">หน่วยงาน</label>
+            <input type="text" id="auDepartment" />
+          </div>
+          <div class="form-group">
+            <label for="auEmail">อีเมล</label>
+            <input type="email" id="auEmail" />
+          </div>
+          <div class="form-group">
+            <label for="auPhone">เบอร์โทรศัพท์</label>
+            <input type="tel" id="auPhone" placeholder="08X-XXX-XXXX" />
+          </div>
+          <div class="form-group">
+            <label for="auRole">สิทธิ์การใช้งาน</label>
+            <select id="auRole">
+              <option value="staff">เจ้าหน้าที่หลังบ้าน (Staff)</option>
+              <option value="superadmin">ผู้ดูแลระบบหลัก (Super Admin)</option>
+            </select>
+          </div>
+          <div class="form-group" id="auStatusGroup">
+            <label for="auStatus">สถานะบัญชี</label>
+            <select id="auStatus">
+              <option value="active">ใช้งานอยู่ (Active)</option>
+              <option value="disabled">ระงับการใช้งาน (Disabled)</option>
+            </select>
+          </div>
+          <div class="form-group col-span-2">
+            <label for="auPassword" id="auPasswordLabel">รหัสผ่าน (อย่างน้อย 8 ตัวอักษร) <span class="req">*</span></label>
+            <input type="password" id="auPassword" placeholder="กรอกรหัสผ่าน" />
+          </div>
+        </div>
+
+        <div id="adminUserError" class="alert alert-error hidden" role="alert"></div>
+        <div class="modal-footer modal-footer-inline">
+          <button type="button" class="btn btn-ghost" data-close-modal="adminUserModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" id="saveAdminUserBtn">บันทึกบัญชีผู้ดูแล</button>
         </div>
       </form>
     </div>
@@ -518,7 +854,7 @@
         <button type="button" class="icon-btn" data-close-modal="deleteModal" aria-label="ปิด">✕</button>
       </div>
       <div class="modal-body">
-        <p id="deleteModalDesc">ต้องการลบรายการนี้ออกจากฐานข้อมูล Google Sheet ใช่หรือไม่? การลบไม่สามารถย้อนกลับได้</p>
+        <p id="deleteModalDesc">ต้องการลบรายการนี้ออกจากฐานข้อมูล Google Sheet ใช่หรือไม่?</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close-modal="deleteModal">ยกเลิก</button>

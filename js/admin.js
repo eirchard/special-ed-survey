@@ -32,12 +32,19 @@
 
   const state = {
     records: [],
-    settings: { surveyOpen: true, closedMessage: '' },
+    logs: [],
+    admins: [],
+    currentUser: null,
+    settings: { surveyOpen: true, closedMessage: '', announcement: '' },
     sheetUrl: '',
     activeTab: 'dashboard',
+    selectedRefs: new Set(),
+    currentPage: 1,
+    pageSize: 25,
     editingRefId: null,
     viewingRefId: null,
-    deletingRefId: null,
+    deleteTarget: null, // { type: 'record'|'bulk'|'admin', value }
+    editingAdminUsername: null,
     barChart: null,
     genderChart: null,
   };
@@ -48,7 +55,6 @@
   const loginForm = document.getElementById('loginForm');
   const loginUsername = document.getElementById('loginUsername');
   const loginPassword = document.getElementById('loginPassword');
-  const togglePassBtn = document.getElementById('togglePassBtn');
   const loginError = document.getElementById('loginError');
   const loginSubmitBtn = document.getElementById('loginSubmitBtn');
   const loginSpinner = document.getElementById('loginSpinner');
@@ -60,17 +66,26 @@
   const closeSidebarBtn = document.getElementById('closeSidebarBtn');
   const navItems = document.querySelectorAll('.nav-item');
   const navRecordCount = document.getElementById('navRecordCount');
+  const navUsersBtn = document.getElementById('navUsersBtn');
   const sidebarSurveyStatus = document.getElementById('sidebarSurveyStatus');
   const pageTitle = document.getElementById('pageTitle');
   const lastSyncText = document.getElementById('lastSyncText');
   const toastBanner = document.getElementById('toastBanner');
+
+  const topbarProfileBtn = document.getElementById('topbarProfileBtn');
+  const topbarAvatar = document.getElementById('topbarAvatar');
+  const topbarUserName = document.getElementById('topbarUserName');
+  const topbarUserRole = document.getElementById('topbarUserRole');
 
   const refreshBtn = document.getElementById('refreshBtn');
   const topExportBtn = document.getElementById('topExportBtn');
   const topAddBtn = document.getElementById('topAddBtn');
   const logoutBtn = document.getElementById('logoutBtn');
 
-  // Dashboard elements
+  // Dashboard
+  const welcomeHeading = document.getElementById('welcomeHeading');
+  const welcomeAddBtn = document.getElementById('welcomeAddBtn');
+  const welcomeProfileBtn = document.getElementById('welcomeProfileBtn');
   const dashFilterYear = document.getElementById('dashFilterYear');
   const dashFilterProvince = document.getElementById('dashFilterProvince');
   const dashResetFilterBtn = document.getElementById('dashResetFilterBtn');
@@ -80,33 +95,106 @@
   const kpiGenderRatio = document.getElementById('kpiGenderRatio');
   const kpiGenderPct = document.getElementById('kpiGenderPct');
   const kpiProvinces = document.getElementById('kpiProvinces');
+  const genderEmptyState = document.getElementById('genderEmptyState');
   const provinceBreakdownBody = document.getElementById('provinceBreakdownBody');
   const recentList = document.getElementById('recentList');
   const viewAllRecordsLink = document.getElementById('viewAllRecordsLink');
 
-  // Records elements
+  // Records
   const searchInput = document.getElementById('searchInput');
   const filterProvince = document.getElementById('filterProvince');
   const filterYear = document.getElementById('filterYear');
   const sortBy = document.getElementById('sortBy');
+  const pageSizeSelect = document.getElementById('pageSizeSelect');
   const clearFiltersBtn = document.getElementById('clearFiltersBtn');
   const exportFilteredBtn = document.getElementById('exportFilteredBtn');
   const filteredCountEl = document.getElementById('filteredCount');
   const totalCountEl = document.getElementById('totalCount');
+  const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+  const bulkActionBar = document.getElementById('bulkActionBar');
+  const bulkSelectedCount = document.getElementById('bulkSelectedCount');
+  const bulkExportBtn = document.getElementById('bulkExportBtn');
+  const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+  const bulkClearBtn = document.getElementById('bulkClearBtn');
   const recordsTableBody = document.getElementById('recordsTableBody');
+  const paginationBar = document.getElementById('paginationBar');
 
-  // Tools & Settings elements
+  // Directory
+  const dirSearchInput = document.getElementById('dirSearchInput');
+  const dirProvinceFilter = document.getElementById('dirProvinceFilter');
+  const dirRoleFilter = document.getElementById('dirRoleFilter');
+  const dirCount = document.getElementById('dirCount');
+  const exportDirectoryBtn = document.getElementById('exportDirectoryBtn');
+  const directoryTableBody = document.getElementById('directoryTableBody');
+
+  // Reports
+  const repExportCsvBtn = document.getElementById('repExportCsvBtn');
+  const repExportDirBtn = document.getElementById('repExportDirBtn');
+  const repExportJsonBtn = document.getElementById('repExportJsonBtn');
+  const repPrintBtn = document.getElementById('repPrintBtn');
+  const reportDisabilityBody = document.getElementById('reportDisabilityBody');
+
+  // Logs
+  const logSearchInput = document.getElementById('logSearchInput');
+  const logTypeFilter = document.getElementById('logTypeFilter');
+  const logsTableBody = document.getElementById('logsTableBody');
+
+  // Admin Users
+  const addAdminUserBtn = document.getElementById('addAdminUserBtn');
+  const adminUsersTableBody = document.getElementById('adminUsersTableBody');
+  const adminUserModal = document.getElementById('adminUserModal');
+  const adminUserModalTitle = document.getElementById('adminUserModalTitle');
+  const adminUserForm = document.getElementById('adminUserForm');
+  const auUsername = document.getElementById('auUsername');
+  const auFullName = document.getElementById('auFullName');
+  const auPosition = document.getElementById('auPosition');
+  const auDepartment = document.getElementById('auDepartment');
+  const auEmail = document.getElementById('auEmail');
+  const auPhone = document.getElementById('auPhone');
+  const auRole = document.getElementById('auRole');
+  const auStatusGroup = document.getElementById('auStatusGroup');
+  const auStatus = document.getElementById('auStatus');
+  const auPasswordLabel = document.getElementById('auPasswordLabel');
+  const auPassword = document.getElementById('auPassword');
+  const adminUserError = document.getElementById('adminUserError');
+  const saveAdminUserBtn = document.getElementById('saveAdminUserBtn');
+
+  // Profile & Password
+  const profileAvatarLg = document.getElementById('profileAvatarLg');
+  const profileDisplayName = document.getElementById('profileDisplayName');
+  const profileRoleBadge = document.getElementById('profileRoleBadge');
+  const profileUsernameText = document.getElementById('profileUsernameText');
+  const profileLastLoginText = document.getElementById('profileLastLoginText');
+  const profileForm = document.getElementById('profileForm');
+  const profFullName = document.getElementById('profFullName');
+  const profPosition = document.getElementById('profPosition');
+  const profDepartment = document.getElementById('profDepartment');
+  const profPhone = document.getElementById('profPhone');
+  const profEmail = document.getElementById('profEmail');
+  const profileError = document.getElementById('profileError');
+  const saveProfileBtn = document.getElementById('saveProfileBtn');
+
+  const changePasswordForm = document.getElementById('changePasswordForm');
+  const currentPassword = document.getElementById('currentPassword');
+  const newPassword = document.getElementById('newPassword');
+  const confirmNewPassword = document.getElementById('confirmNewPassword');
+  const passwordStrengthBar = document.getElementById('passwordStrengthBar');
+  const passwordStrengthText = document.getElementById('passwordStrengthText');
+  const passwordError = document.getElementById('passwordError');
+  const savePasswordBtn = document.getElementById('savePasswordBtn');
+
+  // Settings
   const settingsForm = document.getElementById('settingsForm');
   const settingSurveyOpen = document.getElementById('settingSurveyOpen');
   const settingSurveyOpenLabel = document.getElementById('settingSurveyOpenLabel');
+  const settingAnnouncement = document.getElementById('settingAnnouncement');
   const settingClosedMessage = document.getElementById('settingClosedMessage');
   const saveSettingsBtn = document.getElementById('saveSettingsBtn');
-  const toolExportAllBtn = document.getElementById('toolExportAllBtn');
-  const toolPrintReportBtn = document.getElementById('toolPrintReportBtn');
   const toolOpenSheetLink = document.getElementById('toolOpenSheetLink');
   const toolRepairSheetBtn = document.getElementById('toolRepairSheetBtn');
+  const toolBackupJsonBtn = document.getElementById('toolBackupJsonBtn');
 
-  // Modals
+  // Record Modals
   const viewModal = document.getElementById('viewModal');
   const viewModalTitle = document.getElementById('viewModalTitle');
   const viewModalSub = document.getElementById('viewModalSub');
@@ -140,20 +228,21 @@
   const saveEditBtnText = document.getElementById('saveEditBtnText');
 
   const deleteModal = document.getElementById('deleteModal');
+  const deleteModalTitle = document.getElementById('deleteModalTitle');
   const deleteModalDesc = document.getElementById('deleteModalDesc');
   const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
 
   let toastTimer = null;
 
   function init() {
-    populateStaticSelects();
+    populateProvinceSelects();
     renderEditDisabilityFields();
     bindEvents();
     checkSession();
   }
 
-  function populateStaticSelects() {
-    [editProvince, filterProvince, dashFilterProvince].forEach((sel) => {
+  function populateProvinceSelects() {
+    [editProvince, filterProvince, dashFilterProvince, dirProvinceFilter].forEach((sel) => {
       const frag = document.createDocumentFragment();
       THAI_PROVINCES.forEach((p) => {
         const opt = document.createElement('option');
@@ -188,17 +277,26 @@
   }
 
   function bindEvents() {
-    togglePassBtn.addEventListener('click', () => {
-      const isHidden = loginPassword.type === 'password';
-      loginPassword.type = isHidden ? 'text' : 'password';
-      togglePassBtn.textContent = isHidden ? 'ซ่อน' : 'แสดง';
+    // Password show/hide toggles
+    document.querySelectorAll('[data-toggle-pass]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById(btn.dataset.togglePass);
+        if (!inp) return;
+        const isPass = inp.type === 'password';
+        inp.type = isPass ? 'text' : 'password';
+        btn.textContent = isPass ? 'ซ่อน' : 'แสดง';
+      });
     });
 
     loginForm.addEventListener('submit', handleLogin);
     logoutBtn.addEventListener('click', handleLogout);
     refreshBtn.addEventListener('click', () => loadAdminData(true));
-    topExportBtn.addEventListener('click', () => exportCsv(state.records, 'special-ed-all'));
+    topExportBtn.addEventListener('click', () => exportRecordsCsv(state.records, 'special-ed-all'));
     topAddBtn.addEventListener('click', () => openEditModal(null));
+    topbarProfileBtn.addEventListener('click', () => switchTab('profile'));
+
+    welcomeAddBtn.addEventListener('click', () => openEditModal(null));
+    welcomeProfileBtn.addEventListener('click', () => switchTab('profile'));
 
     navItems.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -214,7 +312,7 @@
     closeSidebarBtn.addEventListener('click', closeMobileSidebar);
     sidebarBackdrop.addEventListener('click', closeMobileSidebar);
 
-    // Dashboard filters
+    // Dashboard
     dashFilterYear.addEventListener('change', renderDashboard);
     dashFilterProvince.addEventListener('change', renderDashboard);
     dashResetFilterBtn.addEventListener('click', () => {
@@ -225,35 +323,96 @@
     dashPrintBtn.addEventListener('click', () => window.print());
     viewAllRecordsLink.addEventListener('click', () => switchTab('records'));
 
-    // Records filters
-    searchInput.addEventListener('input', renderRecordsTable);
-    filterProvince.addEventListener('change', renderRecordsTable);
-    filterYear.addEventListener('change', renderRecordsTable);
-    sortBy.addEventListener('change', renderRecordsTable);
+    // Records
+    searchInput.addEventListener('input', () => { state.currentPage = 1; renderRecordsTable(); });
+    filterProvince.addEventListener('change', () => { state.currentPage = 1; renderRecordsTable(); });
+    filterYear.addEventListener('change', () => { state.currentPage = 1; renderRecordsTable(); });
+    sortBy.addEventListener('change', () => { state.currentPage = 1; renderRecordsTable(); });
+    pageSizeSelect.addEventListener('change', () => {
+      state.pageSize = parseInt(pageSizeSelect.value, 10) || 25;
+      state.currentPage = 1;
+      renderRecordsTable();
+    });
     clearFiltersBtn.addEventListener('click', () => {
       searchInput.value = '';
       filterProvince.value = '';
       filterYear.value = '';
       sortBy.value = 'newest';
+      state.currentPage = 1;
       renderRecordsTable();
     });
-    exportFilteredBtn.addEventListener('click', () => {
-      exportCsv(getFilteredRecords(), 'special-ed-filtered');
+    exportFilteredBtn.addEventListener('click', () => exportRecordsCsv(getFilteredRecords(), 'special-ed-filtered'));
+
+    selectAllCheckbox.addEventListener('change', () => {
+      const checkboxes = recordsTableBody.querySelectorAll('input[data-row-select]');
+      checkboxes.forEach((cb) => {
+        cb.checked = selectAllCheckbox.checked;
+        if (cb.checked) state.selectedRefs.add(cb.dataset.rowSelect);
+        else state.selectedRefs.delete(cb.dataset.rowSelect);
+      });
+      updateBulkBar();
     });
 
-    // Settings & Tools
+    bulkClearBtn.addEventListener('click', () => {
+      state.selectedRefs.clear();
+      renderRecordsTable();
+    });
+    bulkExportBtn.addEventListener('click', () => {
+      const selected = state.records.filter((r) => state.selectedRefs.has(r.refId));
+      exportRecordsCsv(selected, 'special-ed-selected');
+    });
+    bulkDeleteBtn.addEventListener('click', () => {
+      if (state.selectedRefs.size === 0) return;
+      openDeleteConfirm(
+        'bulk',
+        Array.from(state.selectedRefs),
+        'ยืนยันการลบหลายรายการ',
+        `ต้องการลบข้อมูลที่เลือกทั้งหมด ${state.selectedRefs.size} รายการออกจาก Google Sheet ใช่หรือไม่? การลบไม่สามารถกู้คืนได้`
+      );
+    });
+
+    // Directory
+    dirSearchInput.addEventListener('input', renderDirectory);
+    dirProvinceFilter.addEventListener('change', renderDirectory);
+    dirRoleFilter.addEventListener('change', renderDirectory);
+    exportDirectoryBtn.addEventListener('click', exportDirectoryCsv);
+
+    // Reports
+    repExportCsvBtn.addEventListener('click', () => exportRecordsCsv(state.records, 'special-ed-all'));
+    repExportDirBtn.addEventListener('click', exportDirectoryCsv);
+    repExportJsonBtn.addEventListener('click', exportJsonBackup);
+    repPrintBtn.addEventListener('click', () => {
+      switchTab('dashboard');
+      setTimeout(() => window.print(), 250);
+    });
+
+    // Logs
+    logSearchInput.addEventListener('input', renderLogs);
+    logTypeFilter.addEventListener('change', renderLogs);
+
+    // Admin Users
+    addAdminUserBtn.addEventListener('click', () => openAdminUserModal(null));
+    adminUserForm.addEventListener('submit', handleSaveAdminUser);
+
+    // Profile & Password
+    [profPhone, auPhone, editHeadPhone, editOfficerPhone].forEach((inp) => {
+      inp.addEventListener('input', (e) => {
+        e.target.value = formatThaiPhoneInput(e.target.value);
+      });
+    });
+    profileForm.addEventListener('submit', handleSaveProfile);
+    newPassword.addEventListener('input', updatePasswordStrength);
+    changePasswordForm.addEventListener('submit', handleChangePassword);
+
+    // Settings
     settingSurveyOpen.addEventListener('change', () => {
       settingSurveyOpenLabel.textContent = settingSurveyOpen.checked
         ? 'เปิดรับข้อมูลแบบสำรวจตามปกติ'
         : 'ปิดรับข้อมูลแบบสำรวจชั่วคราว';
     });
     settingsForm.addEventListener('submit', handleSaveSettings);
-    toolExportAllBtn.addEventListener('click', () => exportCsv(state.records, 'special-ed-all'));
-    toolPrintReportBtn.addEventListener('click', () => {
-      switchTab('dashboard');
-      setTimeout(() => window.print(), 250);
-    });
     toolRepairSheetBtn.addEventListener('click', handleRepairSheets);
+    toolBackupJsonBtn.addEventListener('click', exportJsonBackup);
 
     // Modals
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -264,13 +423,6 @@
       closeModal('viewModal');
       if (rec) openEditModal(rec);
     });
-
-    [editHeadPhone, editOfficerPhone].forEach((inp) => {
-      inp.addEventListener('input', (e) => {
-        e.target.value = formatThaiPhoneInput(e.target.value);
-      });
-    });
-
     editForm.addEventListener('submit', handleSaveEdit);
     confirmDeleteBtn.addEventListener('click', handleConfirmDelete);
   }
@@ -285,34 +437,42 @@
     const titles = {
       dashboard: 'แดชบอร์ดภาพรวม',
       records: 'จัดการข้อมูลสำรวจ',
-      tools: 'เครื่องมือและการตั้งค่าระบบ',
+      directory: 'ทำเนียบผู้ประสานงาน',
+      reports: 'รายงานและส่งออกข้อมูล',
+      logs: 'ประวัติการใช้งานระบบ (Audit Log)',
+      users: 'จัดการผู้ดูแลระบบ',
+      profile: 'ข้อมูลส่วนตัวและรหัสผ่าน',
+      settings: 'ตั้งค่าระบบและฐานข้อมูล',
     };
     pageTitle.textContent = titles[tab] || 'ระบบผู้ดูแลระบบ';
 
-    navItems.forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.tab === tab);
+    navItems.forEach((btn) => btn.classList.toggle('active', btn.dataset.tab === tab));
+    Object.keys(titles).forEach((id) => {
+      const panel = document.getElementById(`tab-${id}`);
+      if (panel) panel.classList.toggle('hidden', id !== tab);
     });
 
-    ['dashboard', 'records', 'tools'].forEach((id) => {
-      document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== tab);
-    });
-
-    if (tab === 'dashboard') {
-      renderDashboard();
-    }
+    if (tab === 'dashboard') renderDashboard();
+    if (tab === 'directory') renderDirectory();
+    if (tab === 'reports') renderReports();
+    if (tab === 'logs') renderLogs();
+    if (tab === 'users') renderAdminUsers();
+    if (tab === 'profile') renderProfile();
   }
 
   async function checkSession() {
     try {
       const res = await fetch(`${API_URL}?action=session`, { credentials: 'same-origin' });
       const data = await res.json();
-      if (data && data.authenticated) {
+      if (data && data.authenticated && data.user) {
+        state.currentUser = data.user;
+        updateUserChrome();
         showAdminApp();
         await loadAdminData(false);
         return;
       }
     } catch {
-      // แสดงหน้า Login
+      // show login
     }
     showLoginView();
   }
@@ -352,6 +512,8 @@
         throw new Error(json.message || 'เข้าสู่ระบบไม่สำเร็จ');
       }
 
+      state.currentUser = json.user;
+      updateUserChrome();
       showAdminApp();
       await loadAdminData(false);
       showToast('เข้าสู่ระบบผู้ดูแลระบบสำเร็จ', 'success');
@@ -377,6 +539,8 @@
       // ignore
     }
     state.records = [];
+    state.currentUser = null;
+    state.selectedRefs.clear();
     showLoginView();
   }
 
@@ -395,28 +559,53 @@
         throw new Error(json.message || 'ไม่สามารถโหลดข้อมูลได้');
       }
 
-      const payload = json.data || {};
-      state.records = Array.isArray(payload.records) ? payload.records : [];
-      state.settings = payload.settings || { surveyOpen: true, closedMessage: '' };
-      state.sheetUrl = payload.sheetUrl || '';
+      const d = json.data || {};
+      state.records = Array.isArray(d.records) ? d.records : [];
+      state.logs = Array.isArray(d.logs) ? d.logs : [];
+      state.admins = Array.isArray(d.admins) ? d.admins : [];
+      state.settings = d.settings || { surveyOpen: true, closedMessage: '', announcement: '' };
+      state.sheetUrl = d.sheetUrl || '';
+      if (d.currentUser) state.currentUser = d.currentUser;
 
+      // ลบ ref ที่ไม่มีอยู่แล้วออกจาก selection
+      const validIds = new Set(state.records.map((r) => r.refId));
+      state.selectedRefs.forEach((id) => { if (!validIds.has(id)) state.selectedRefs.delete(id); });
+
+      updateUserChrome();
       updateYearFilterOptions();
       updateSettingsUI();
       navRecordCount.textContent = String(state.records.length);
-      lastSyncText.textContent = `อัปเดตล่าสุด: ${new Date().toLocaleTimeString('th-TH')} • ข้อมูลทั้งหมด ${state.records.length.toLocaleString('th-TH')} รายการ`;
+      lastSyncText.textContent = `อัปเดตล่าสุด: ${new Date().toLocaleTimeString('th-TH')} • ${state.records.length.toLocaleString('th-TH')} รายการ`;
 
       renderDashboard();
       renderRecordsTable();
+      renderDirectory();
+      renderReports();
+      renderLogs();
+      renderAdminUsers();
+      renderProfile();
 
-      if (showNotify) {
-        showToast('รีเฟรชข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
-      }
+      if (showNotify) showToast('รีเฟรชข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
     } catch (err) {
       lastSyncText.textContent = 'โหลดข้อมูลไม่สำเร็จ';
       showToast(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
     } finally {
       refreshBtn.disabled = false;
     }
+  }
+
+  function updateUserChrome() {
+    const u = state.currentUser || { username: 'admin', fullName: 'ผู้ดูแลระบบหลัก', role: 'superadmin' };
+    const initial = (u.fullName || u.username || 'A').trim().charAt(0).toUpperCase();
+    const roleLabel = u.role === 'superadmin' ? 'ผู้ดูแลระบบหลัก' : 'เจ้าหน้าที่หลังบ้าน';
+
+    topbarAvatar.textContent = initial;
+    topbarUserName.textContent = u.fullName || u.username;
+    topbarUserRole.textContent = roleLabel;
+    welcomeHeading.textContent = `สวัสดี, ${u.fullName || u.username}`;
+
+    // ซ่อนเมนูจัดการผู้ดูแลระบบหากไม่ใช่ superadmin
+    navUsersBtn.classList.toggle('hidden', u.role !== 'superadmin');
   }
 
   function updateYearFilterOptions() {
@@ -433,9 +622,7 @@
         opt.textContent = y;
         sel.appendChild(opt);
       });
-      if (years.includes(current)) {
-        sel.value = current;
-      }
+      if (years.includes(current)) sel.value = current;
     });
   }
 
@@ -445,6 +632,7 @@
     settingSurveyOpenLabel.textContent = isOpen
       ? 'เปิดรับข้อมูลแบบสำรวจตามปกติ'
       : 'ปิดรับข้อมูลแบบสำรวจชั่วคราว';
+    settingAnnouncement.value = state.settings.announcement || '';
     settingClosedMessage.value = state.settings.closedMessage || '';
 
     sidebarSurveyStatus.innerHTML = `
@@ -460,6 +648,7 @@
     }
   }
 
+  /* ===== TAB 1: DASHBOARD ===== */
   function renderDashboard() {
     const yFilter = dashFilterYear.value;
     const pFilter = dashFilterProvince.value;
@@ -470,45 +659,38 @@
       return true;
     });
 
-    const totalSubmissions = list.length;
     let totalStudents = 0;
     let male = 0;
     let female = 0;
     const provinceMap = new Map();
     const disabilityTotals = {};
-    DISABILITY_TYPES.forEach((d) => {
-      disabilityTotals[d.key] = 0;
-    });
+    DISABILITY_TYPES.forEach((d) => { disabilityTotals[d.key] = 0; });
 
     list.forEach((r) => {
       totalStudents += Number(r.totalStudents) || 0;
       male += Number(r.summaryGender && r.summaryGender.male) || 0;
       female += Number(r.summaryGender && r.summaryGender.female) || 0;
-
       DISABILITY_TYPES.forEach((d) => {
         disabilityTotals[d.key] += Number(r.summaryCounts && r.summaryCounts[d.key]) || 0;
       });
-
       const prov = (r.organization && r.organization.province) || 'ไม่ระบุจังหวัด';
-      if (!provinceMap.has(prov)) {
-        provinceMap.set(prov, { province: prov, schools: 0, students: 0 });
-      }
+      if (!provinceMap.has(prov)) provinceMap.set(prov, { province: prov, schools: 0, students: 0 });
       const entry = provinceMap.get(prov);
       entry.schools += 1;
       entry.students += Number(r.totalStudents) || 0;
     });
 
-    kpiSubmissions.textContent = totalSubmissions.toLocaleString('th-TH');
+    kpiSubmissions.textContent = list.length.toLocaleString('th-TH');
     kpiTotalStudents.textContent = totalStudents.toLocaleString('th-TH');
     kpiGenderRatio.textContent = `${male.toLocaleString('th-TH')} / ${female.toLocaleString('th-TH')}`;
-    const genderSum = male + female;
-    const malePct = genderSum > 0 ? Math.round((male / genderSum) * 100) : 0;
-    const femalePct = genderSum > 0 ? 100 - malePct : 0;
+    const gSum = male + female;
+    const malePct = gSum > 0 ? Math.round((male / gSum) * 100) : 0;
+    const femalePct = gSum > 0 ? 100 - malePct : 0;
     kpiGenderPct.textContent = `ชาย ${malePct}% • หญิง ${femalePct}%`;
     kpiProvinces.textContent = String(provinceMap.size);
 
     renderCharts(disabilityTotals, male, female);
-    renderProvinceBreakdown(provinceMap);
+    renderProvinceBreakdown(provinceMap, totalStudents);
     renderRecentList(list.slice(0, 5));
   }
 
@@ -516,41 +698,31 @@
     if (typeof window.Chart === 'undefined') return;
 
     const barCtx = document.getElementById('disabilityBarChart').getContext('2d');
-    const barLabels = DISABILITY_TYPES.map((d) => d.short);
-    const barValues = DISABILITY_TYPES.map((d) => disabilityTotals[d.key] || 0);
-
     if (state.barChart) state.barChart.destroy();
     state.barChart = new window.Chart(barCtx, {
       type: 'bar',
       data: {
-        labels: barLabels,
+        labels: DISABILITY_TYPES.map((d) => d.short),
         datasets: [
           {
             label: 'จำนวนผู้เรียน (คน)',
-            data: barValues,
-            backgroundColor: [
-              '#1e3a8a', '#2563eb', '#0f766e', '#0891b2', '#4f46e5', '#d97706', '#059669',
-            ],
+            data: DISABILITY_TYPES.map((d) => disabilityTotals[d.key] || 0),
+            backgroundColor: ['#1e3a8a', '#2563eb', '#0f766e', '#0891b2', '#4f46e5', '#d97706', '#059669'],
             borderRadius: 8,
-            maxBarThickness: 44,
+            maxBarThickness: 42,
           },
         ],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            ticks: { precision: 0 },
-          },
-        },
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
       },
     });
 
+    const hasGender = male + female > 0;
+    genderEmptyState.classList.toggle('hidden', hasGender);
     const genderCtx = document.getElementById('genderDoughnutChart').getContext('2d');
     if (state.genderChart) state.genderChart.destroy();
     state.genderChart = new window.Chart(genderCtx, {
@@ -559,8 +731,8 @@
         labels: ['ผู้เรียนชาย', 'ผู้เรียนหญิง'],
         datasets: [
           {
-            data: male + female > 0 ? [male, female] : [0, 0],
-            backgroundColor: ['#2563eb', '#14b8a6'],
+            data: hasGender ? [male, female] : [1],
+            backgroundColor: hasGender ? ['#2563eb', '#14b8a6'] : ['#e2e8f0'],
             borderWidth: 2,
           },
         ],
@@ -568,32 +740,32 @@
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom' },
-        },
+        plugins: { legend: { display: hasGender, position: 'bottom' } },
       },
     });
   }
 
-  function renderProvinceBreakdown(provinceMap) {
+  function renderProvinceBreakdown(provinceMap, totalStudents) {
     const sorted = Array.from(provinceMap.values()).sort((a, b) => b.students - a.students);
     if (sorted.length === 0) {
-      provinceBreakdownBody.innerHTML =
-        '<tr><td colspan="4" class="empty-cell">ยังไม่มีข้อมูลการสำรวจ</td></tr>';
+      provinceBreakdownBody.innerHTML = '<tr><td colspan="4" class="empty-cell">ยังไม่มีข้อมูลการสำรวจ</td></tr>';
       return;
     }
 
     provinceBreakdownBody.innerHTML = sorted
-      .map(
-        (item, idx) => `
+      .map((item, idx) => {
+        const pct = totalStudents > 0 ? Math.round((item.students / totalStudents) * 100) : 0;
+        return `
         <tr>
           <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(item.province)}</strong></td>
+          <td>
+            <strong>${escapeHtml(item.province)}</strong>
+            <div class="mini-progress"><div class="mini-progress-fill" style="width:${pct}%"></div></div>
+          </td>
           <td class="text-right">${item.schools.toLocaleString('th-TH')}</td>
           <td class="text-right"><strong>${item.students.toLocaleString('th-TH')}</strong></td>
-        </tr>
-      `
-      )
+        </tr>`;
+      })
       .join('');
   }
 
@@ -602,22 +774,21 @@
       recentList.innerHTML = '<div class="empty-cell">ยังไม่มีรายการบันทึกข้อมูล</div>';
       return;
     }
-
     recentList.innerHTML = items
       .map(
         (r) => `
-        <div class="recent-item">
-          <div>
-            <strong>${escapeHtml(r.organization.schoolName)}</strong>
-            <small>${escapeHtml(r.organization.province)} • ${escapeHtml(r.refId)} • ${escapeHtml(r.timestamp)}</small>
-          </div>
-          <span class="recent-badge">${Number(r.totalStudents || 0).toLocaleString('th-TH')} คน</span>
+      <div class="recent-item">
+        <div>
+          <strong>${escapeHtml(r.organization.schoolName)}</strong>
+          <small>${escapeHtml(r.organization.province)} • ${escapeHtml(r.refId)} • ${escapeHtml(r.timestamp)}</small>
         </div>
-      `
+        <span class="recent-badge">${Number(r.totalStudents || 0).toLocaleString('th-TH')} คน</span>
+      </div>`
       )
       .join('');
   }
 
+  /* ===== TAB 2: RECORDS ===== */
   function getFilteredRecords() {
     const q = searchInput.value.trim().toLowerCase();
     const prov = filterProvince.value;
@@ -629,34 +800,20 @@
       if (yr && r.organization.academicYear !== yr) return false;
       if (q) {
         const hay = [
-          r.refId,
-          r.organization.schoolName,
-          r.organization.province,
-          r.organization.academicYear,
-          r.headOfSpecialEd.fullName,
-          r.headOfSpecialEd.phone,
-          r.officer.fullName,
-          r.officer.phone,
-        ]
-          .join(' ')
-          .toLowerCase();
+          r.refId, r.organization.schoolName, r.organization.province, r.organization.academicYear,
+          r.headOfSpecialEd.fullName, r.headOfSpecialEd.phone, r.officer.fullName, r.officer.phone,
+        ].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
-    if (sort === 'oldest') {
-      filtered.reverse();
-    } else if (sort === 'students_desc') {
-      filtered.sort((a, b) => (b.totalStudents || 0) - (a.totalStudents || 0));
-    } else if (sort === 'students_asc') {
-      filtered.sort((a, b) => (a.totalStudents || 0) - (b.totalStudents || 0));
-    } else if (sort === 'school_asc') {
-      filtered.sort((a, b) =>
-        (a.organization.schoolName || '').localeCompare(b.organization.schoolName || '', 'th')
-      );
+    if (sort === 'oldest') filtered.reverse();
+    else if (sort === 'students_desc') filtered.sort((a, b) => (b.totalStudents || 0) - (a.totalStudents || 0));
+    else if (sort === 'students_asc') filtered.sort((a, b) => (a.totalStudents || 0) - (b.totalStudents || 0));
+    else if (sort === 'school_asc') {
+      filtered.sort((a, b) => (a.organization.schoolName || '').localeCompare(b.organization.schoolName || '', 'th'));
     }
-
     return filtered;
   }
 
@@ -665,23 +822,32 @@
     filteredCountEl.textContent = list.length.toLocaleString('th-TH');
     totalCountEl.textContent = state.records.length.toLocaleString('th-TH');
 
-    if (list.length === 0) {
-      recordsTableBody.innerHTML =
-        '<tr><td colspan="7" class="empty-cell">ไม่พบข้อมูลตามเงื่อนไขที่ค้นหา</td></tr>';
+    const totalPages = Math.max(1, Math.ceil(list.length / state.pageSize));
+    if (state.currentPage > totalPages) state.currentPage = totalPages;
+    const startIdx = (state.currentPage - 1) * state.pageSize;
+    const pageItems = list.slice(startIdx, startIdx + state.pageSize);
+
+    if (pageItems.length === 0) {
+      recordsTableBody.innerHTML = '<tr><td colspan="8" class="empty-cell">ไม่พบข้อมูลตามเงื่อนไขที่ค้นหา</td></tr>';
+      selectAllCheckbox.checked = false;
+      paginationBar.innerHTML = '';
+      updateBulkBar();
       return;
     }
 
-    recordsTableBody.innerHTML = list
-      .map(
-        (r) => `
+    recordsTableBody.innerHTML = pageItems
+      .map((r) => {
+        const checked = state.selectedRefs.has(r.refId) ? 'checked' : '';
+        return `
         <tr>
+          <td class="col-check">
+            <input type="checkbox" data-row-select="${escapeHtml(r.refId)}" ${checked} />
+          </td>
           <td>
             <span class="cell-main">${escapeHtml(r.refId)}</span>
             <span class="cell-sub">${escapeHtml(r.timestamp)}</span>
           </td>
-          <td>
-            <span class="cell-main">${escapeHtml(r.organization.schoolName)}</span>
-          </td>
+          <td><span class="cell-main">${escapeHtml(r.organization.schoolName)}</span></td>
           <td>
             <span class="cell-main">${escapeHtml(r.organization.province)}</span>
             <span class="cell-sub">${escapeHtml(r.organization.academicYear)}</span>
@@ -705,35 +871,523 @@
               <button type="button" class="btn-chip delete" data-action="delete" data-ref="${escapeHtml(r.refId)}">ลบ</button>
             </div>
           </td>
-        </tr>
-      `
-      )
+        </tr>`;
+      })
       .join('');
+
+    selectAllCheckbox.checked = pageItems.length > 0 && pageItems.every((r) => state.selectedRefs.has(r.refId));
+
+    recordsTableBody.querySelectorAll('input[data-row-select]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) state.selectedRefs.add(cb.dataset.rowSelect);
+        else state.selectedRefs.delete(cb.dataset.rowSelect);
+        updateBulkBar();
+      });
+    });
 
     recordsTableBody.querySelectorAll('button[data-action]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const ref = btn.dataset.ref;
-        const rec = state.records.find((x) => x.refId === ref);
+        const rec = state.records.find((x) => x.refId === btn.dataset.ref);
         if (!rec) return;
         if (btn.dataset.action === 'view') openViewModal(rec);
         else if (btn.dataset.action === 'edit') openEditModal(rec);
-        else if (btn.dataset.action === 'delete') openDeleteModal(rec);
+        else if (btn.dataset.action === 'delete') {
+          openDeleteConfirm(
+            'record',
+            rec.refId,
+            'ยืนยันการลบข้อมูล',
+            `ต้องการลบข้อมูล "${rec.organization.schoolName}" (รหัส ${rec.refId}) ออกจาก Google Sheet ใช่หรือไม่?`
+          );
+        }
+      });
+    });
+
+    renderPagination(list.length, totalPages);
+    updateBulkBar();
+  }
+
+  function renderPagination(totalItems, totalPages) {
+    if (totalPages <= 1) {
+      paginationBar.innerHTML = `<span>ทั้งหมด ${totalItems.toLocaleString('th-TH')} รายการ</span>`;
+      return;
+    }
+    paginationBar.innerHTML = `
+      <span>หน้า ${state.currentPage} จาก ${totalPages} (ทั้งหมด ${totalItems.toLocaleString('th-TH')} รายการ)</span>
+      <div class="pagination-btns">
+        <button type="button" class="btn btn-ghost btn-sm" id="prevPageBtn" ${state.currentPage <= 1 ? 'disabled' : ''}>← ก่อนหน้า</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="nextPageBtn" ${state.currentPage >= totalPages ? 'disabled' : ''}>ถัดไป →</button>
+      </div>
+    `;
+    const prev = document.getElementById('prevPageBtn');
+    const next = document.getElementById('nextPageBtn');
+    if (prev) prev.addEventListener('click', () => { state.currentPage -= 1; renderRecordsTable(); });
+    if (next) next.addEventListener('click', () => { state.currentPage += 1; renderRecordsTable(); });
+  }
+
+  function updateBulkBar() {
+    const count = state.selectedRefs.size;
+    bulkSelectedCount.textContent = String(count);
+    bulkActionBar.classList.toggle('hidden', count === 0);
+  }
+
+  /* ===== TAB 3: DIRECTORY ===== */
+  function getDirectoryEntries() {
+    const q = dirSearchInput.value.trim().toLowerCase();
+    const prov = dirProvinceFilter.value;
+    const role = dirRoleFilter.value;
+    const rows = [];
+
+    state.records.forEach((r) => {
+      if (prov && r.organization.province !== prov) return;
+      if (!role || role === 'head') {
+        rows.push({
+          roleType: 'head',
+          roleLabel: 'หัวหน้าการศึกษาพิเศษฯ',
+          name: r.headOfSpecialEd.fullName,
+          position: r.headOfSpecialEd.position,
+          phone: r.headOfSpecialEd.phone,
+          contactExtra: r.headOfSpecialEd.contactExtra,
+          schoolName: r.organization.schoolName,
+          province: r.organization.province,
+        });
+      }
+      if (!role || role === 'officer') {
+        rows.push({
+          roleType: 'officer',
+          roleLabel: 'เจ้าหน้าที่',
+          name: r.officer.fullName,
+          position: r.officer.position,
+          phone: r.officer.phone,
+          contactExtra: r.officer.contactExtra,
+          schoolName: r.organization.schoolName,
+          province: r.organization.province,
+        });
+      }
+    });
+
+    return rows.filter((item) => {
+      if (!q) return true;
+      return [item.name, item.position, item.phone, item.contactExtra, item.schoolName, item.province]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }
+
+  function renderDirectory() {
+    const list = getDirectoryEntries();
+    dirCount.textContent = list.length.toLocaleString('th-TH');
+    if (list.length === 0) {
+      directoryTableBody.innerHTML = '<tr><td colspan="5" class="empty-cell">ยังไม่มีรายชื่อผู้ประสานงาน</td></tr>';
+      return;
+    }
+
+    directoryTableBody.innerHTML = list
+      .map(
+        (c) => `
+      <tr>
+        <td><span class="badge ${c.roleType === 'head' ? 'badge-blue' : 'badge-teal'}">${escapeHtml(c.roleLabel)}</span></td>
+        <td>
+          <span class="cell-main">${escapeHtml(c.name)}</span>
+          <span class="cell-sub">${escapeHtml(c.position || '-')}</span>
+        </td>
+        <td>
+          <a class="phone-link" href="tel:${escapeHtml(cleanDigits(c.phone))}">${escapeHtml(c.phone)}</a>
+          <button type="button" class="btn-chip" data-copy-phone="${escapeHtml(c.phone)}" style="margin-left:6px;">คัดลอก</button>
+        </td>
+        <td>${escapeHtml(c.contactExtra || '-')}</td>
+        <td>
+          <span class="cell-main">${escapeHtml(c.schoolName)}</span>
+          <span class="cell-sub">${escapeHtml(c.province)}</span>
+        </td>
+      </tr>`
+      )
+      .join('');
+
+    directoryTableBody.querySelectorAll('[data-copy-phone]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copyPhone);
+          showToast(`คัดลอกเบอร์ ${btn.dataset.copyPhone} แล้ว`, 'success');
+        } catch {
+          showToast('ไม่สามารถคัดลอกอัตโนมัติได้', 'error');
+        }
       });
     });
   }
 
+  function exportDirectoryCsv() {
+    const list = getDirectoryEntries();
+    if (list.length === 0) return showToast('ไม่มีข้อมูลผู้ประสานงานสำหรับส่งออก', 'error');
+    const headers = ['บทบาท', 'ชื่อ-นามสกุล', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'อีเมล/LINE', 'สถานศึกษา/หน่วยงาน', 'จังหวัด'];
+    const rows = list.map((c) => [c.roleLabel, c.name, c.position, c.phone, c.contactExtra, c.schoolName, c.province]);
+    downloadCsv(headers, rows, 'coordinators-directory');
+  }
+
+  /* ===== TAB 4: REPORTS ===== */
+  function renderReports() {
+    const totals = {};
+    let grandTotal = 0;
+    DISABILITY_TYPES.forEach((d) => { totals[d.key] = 0; });
+    state.records.forEach((r) => {
+      DISABILITY_TYPES.forEach((d) => {
+        const val = Number(r.summaryCounts && r.summaryCounts[d.key]) || 0;
+        totals[d.key] += val;
+        grandTotal += val;
+      });
+    });
+
+    const rowsHtml = DISABILITY_TYPES.map((d) => {
+      const val = totals[d.key] || 0;
+      const pct = grandTotal > 0 ? ((val / grandTotal) * 100).toFixed(1) : '0.0';
+      return `
+        <tr>
+          <td><strong>${escapeHtml(d.label)}</strong></td>
+          <td class="text-right"><strong>${val.toLocaleString('th-TH')}</strong></td>
+          <td class="text-right">${pct}%</td>
+          <td><div class="mini-progress"><div class="mini-progress-fill" style="width:${pct}%"></div></div></td>
+        </tr>`;
+    }).join('');
+
+    reportDisabilityBody.innerHTML =
+      rowsHtml +
+      `<tr style="background:#eff6ff;">
+        <td><strong>รวมผู้เรียนพิการทุกประเภท</strong></td>
+        <td class="text-right"><strong>${grandTotal.toLocaleString('th-TH')}</strong></td>
+        <td class="text-right"><strong>${grandTotal > 0 ? '100.0%' : '0.0%'}</strong></td>
+        <td></td>
+      </tr>`;
+  }
+
+  /* ===== TAB 5: AUDIT LOGS ===== */
+  function renderLogs() {
+    const q = logSearchInput.value.trim().toLowerCase();
+    const type = logTypeFilter.value;
+
+    const list = state.logs.filter((l) => {
+      if (type && l.actionType !== type) return false;
+      if (q) {
+        const hay = [l.timestamp, l.username, l.fullName, l.actionType, l.target, l.details].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (list.length === 0) {
+      logsTableBody.innerHTML = '<tr><td colspan="5" class="empty-cell">ยังไม่มีประวัติการใช้งาน</td></tr>';
+      return;
+    }
+
+    const badgeClass = (act) => {
+      if (act.includes('ลบ')) return 'badge-red';
+      if (act.includes('เพิ่ม') || act.includes('เข้าสู่ระบบ')) return 'badge-green';
+      if (act.includes('รหัสผ่าน') || act.includes('ตั้งค่า')) return 'badge-amber';
+      return 'badge-blue';
+    };
+
+    logsTableBody.innerHTML = list
+      .map(
+        (l) => `
+      <tr>
+        <td style="white-space:nowrap;">${escapeHtml(l.timestamp)}</td>
+        <td>
+          <span class="cell-main">${escapeHtml(l.fullName)}</span>
+          <span class="cell-sub">@${escapeHtml(l.username)}</span>
+        </td>
+        <td><span class="badge ${badgeClass(l.actionType)}">${escapeHtml(l.actionType)}</span></td>
+        <td><strong>${escapeHtml(l.target || '-')}</strong></td>
+        <td>${escapeHtml(l.details || '-')}</td>
+      </tr>`
+      )
+      .join('');
+  }
+
+  /* ===== TAB 6: ADMIN USERS ===== */
+  function renderAdminUsers() {
+    if (!state.admins || state.admins.length === 0) {
+      adminUsersTableBody.innerHTML = '<tr><td colspan="7" class="empty-cell">ไม่พบบัญชีผู้ดูแลระบบ</td></tr>';
+      return;
+    }
+
+    const myUser = state.currentUser ? state.currentUser.username : '';
+    adminUsersTableBody.innerHTML = state.admins
+      .map(
+        (u) => `
+      <tr>
+        <td><span class="cell-main">@${escapeHtml(u.username)}</span></td>
+        <td>
+          <span class="cell-main">${escapeHtml(u.fullName)}</span>
+          <span class="cell-sub">${escapeHtml([u.position, u.department].filter(Boolean).join(' • ') || '-')}</span>
+        </td>
+        <td>
+          <span class="cell-sub">${escapeHtml(u.email || '-')}</span>
+          <span class="cell-sub">${escapeHtml(u.phone || '')}</span>
+        </td>
+        <td><span class="badge ${u.role === 'superadmin' ? 'badge-blue' : 'badge-teal'}">${u.role === 'superadmin' ? 'Super Admin' : 'Staff'}</span></td>
+        <td><span class="badge ${u.status === 'active' ? 'badge-green' : 'badge-red'}">${u.status === 'active' ? 'ใช้งานอยู่' : 'ระงับใช้งาน'}</span></td>
+        <td style="white-space:nowrap;">${escapeHtml(u.lastLogin || 'ยังไม่เคยเข้าสู่ระบบ')}</td>
+        <td class="text-center">
+          <div class="action-btns">
+            <button type="button" class="btn-chip edit" data-au-edit="${escapeHtml(u.username)}">แก้ไข</button>
+            ${
+              u.username !== myUser
+                ? `<button type="button" class="btn-chip delete" data-au-delete="${escapeHtml(u.username)}">ลบ</button>`
+                : ''
+            }
+          </div>
+        </td>
+      </tr>`
+      )
+      .join('');
+
+    adminUsersTableBody.querySelectorAll('[data-au-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const user = state.admins.find((x) => x.username === btn.dataset.auEdit);
+        if (user) openAdminUserModal(user);
+      });
+    });
+
+    adminUsersTableBody.querySelectorAll('[data-au-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const user = state.admins.find((x) => x.username === btn.dataset.auDelete);
+        if (!user) return;
+        openDeleteConfirm(
+          'admin',
+          user.username,
+          'ยืนยันการลบบัญชีผู้ดูแลระบบ',
+          `ต้องการลบบัญชี "${user.fullName}" (@${user.username}) ออกจากระบบใช่หรือไม่?`
+        );
+      });
+    });
+  }
+
+  function openAdminUserModal(user) {
+    adminUserError.classList.add('hidden');
+    state.editingAdminUsername = user ? user.username : null;
+
+    if (user) {
+      adminUserModalTitle.textContent = `แก้ไขผู้ดูแลระบบ (@${user.username})`;
+      auUsername.value = user.username;
+      auUsername.disabled = true;
+      auFullName.value = user.fullName || '';
+      auPosition.value = user.position || '';
+      auDepartment.value = user.department || '';
+      auEmail.value = user.email || '';
+      auPhone.value = formatThaiPhoneInput(user.phone || '');
+      auRole.value = user.role || 'staff';
+      auStatus.value = user.status || 'active';
+      auStatusGroup.classList.remove('hidden');
+      auPasswordLabel.innerHTML = 'รีเซ็ตรหัสผ่านใหม่ (ปล่อยว่างหากไม่ต้องการเปลี่ยน)';
+      auPassword.value = '';
+      auPassword.required = false;
+    } else {
+      adminUserModalTitle.textContent = 'เพิ่มผู้ดูแลระบบใหม่';
+      adminUserForm.reset();
+      auUsername.disabled = false;
+      auStatusGroup.classList.add('hidden');
+      auPasswordLabel.innerHTML = 'รหัสผ่าน (อย่างน้อย 8 ตัวอักษร) <span class="req">*</span>';
+      auPassword.required = true;
+    }
+    adminUserModal.classList.remove('hidden');
+  }
+
+  async function handleSaveAdminUser(e) {
+    e.preventDefault();
+    adminUserError.classList.add('hidden');
+
+    const isUpdate = Boolean(state.editingAdminUsername);
+    const payload = {
+      action: isUpdate ? 'user_update' : 'user_create',
+      username: isUpdate ? state.editingAdminUsername : auUsername.value.trim().toLowerCase(),
+      fullName: auFullName.value.trim(),
+      position: auPosition.value.trim(),
+      department: auDepartment.value.trim(),
+      email: auEmail.value.trim(),
+      phone: auPhone.value.trim(),
+      role: auRole.value,
+      status: auStatus.value,
+      password: auPassword.value,
+      newPassword: auPassword.value,
+    };
+
+    if (!payload.username || !payload.fullName) {
+      adminUserError.textContent = 'กรุณากรอกชื่อผู้ใช้และชื่อ-นามสกุล';
+      adminUserError.classList.remove('hidden');
+      return;
+    }
+    if (!isUpdate && payload.password.length < 8) {
+      adminUserError.textContent = 'รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร';
+      adminUserError.classList.remove('hidden');
+      return;
+    }
+
+    saveAdminUserBtn.disabled = true;
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'บันทึกไม่สำเร็จ');
+      closeModal('adminUserModal');
+      showToast(json.message || 'บันทึกบัญชีผู้ดูแลแล้ว', 'success');
+      await loadAdminData(false);
+    } catch (err) {
+      adminUserError.textContent = err.message;
+      adminUserError.classList.remove('hidden');
+    } finally {
+      saveAdminUserBtn.disabled = false;
+    }
+  }
+
+  /* ===== TAB 7: PROFILE & PASSWORD ===== */
+  function renderProfile() {
+    const u = state.currentUser;
+    if (!u) return;
+    profileAvatarLg.textContent = (u.fullName || u.username || 'A').trim().charAt(0).toUpperCase();
+    profileDisplayName.textContent = u.fullName || u.username;
+    profileRoleBadge.textContent = u.role === 'superadmin' ? 'ผู้ดูแลระบบหลัก (Super Admin)' : 'เจ้าหน้าที่หลังบ้าน (Staff)';
+    profileUsernameText.textContent = `@${u.username}`;
+    profileLastLoginText.textContent = `เข้าสู่ระบบล่าสุด: ${u.lastLogin || '-'}`;
+
+    profFullName.value = u.fullName || '';
+    profPosition.value = u.position || '';
+    profDepartment.value = u.department || '';
+    profPhone.value = formatThaiPhoneInput(u.phone || '');
+    profEmail.value = u.email || '';
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    profileError.classList.add('hidden');
+    if (!profFullName.value.trim()) {
+      profileError.textContent = 'กรุณากรอกชื่อ - นามสกุล';
+      profileError.classList.remove('hidden');
+      return;
+    }
+    if (profPhone.value.trim() && !isValidThaiPhone(profPhone.value)) {
+      profileError.textContent = 'กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้อง (9-10 หลัก ขึ้นต้นด้วย 0)';
+      profileError.classList.remove('hidden');
+      return;
+    }
+
+    saveProfileBtn.disabled = true;
+    saveProfileBtn.textContent = 'กำลังบันทึก...';
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_profile',
+          fullName: profFullName.value.trim(),
+          position: profPosition.value.trim(),
+          department: profDepartment.value.trim(),
+          phone: profPhone.value.trim(),
+          email: profEmail.value.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถบันทึกข้อมูลส่วนตัวได้');
+
+      if (json.user) state.currentUser = json.user;
+      updateUserChrome();
+      renderProfile();
+      showToast(json.message || 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว', 'success');
+      await loadAdminData(false);
+    } catch (err) {
+      profileError.textContent = err.message;
+      profileError.classList.remove('hidden');
+    } finally {
+      saveProfileBtn.disabled = false;
+      saveProfileBtn.textContent = 'บันทึกข้อมูลส่วนตัว';
+    }
+  }
+
+  function updatePasswordStrength() {
+    const val = newPassword.value || '';
+    if (!val) {
+      passwordStrengthBar.style.width = '0%';
+      passwordStrengthText.textContent = 'ระดับความปลอดภัย: ยังไม่ได้กรอก';
+      return;
+    }
+    let score = 0;
+    if (val.length >= 8) score += 1;
+    if (/[A-Z]/.test(val) && /[a-z]/.test(val)) score += 1;
+    if (/\d/.test(val)) score += 1;
+    if (/[^A-Za-z0-9]/.test(val)) score += 1;
+
+    const levels = [
+      { w: '25%', color: '#dc2626', text: 'อ่อนมาก (ควรมีอย่างน้อย 8 ตัวอักษร)' },
+      { w: '50%', color: '#d97706', text: 'พอใช้ (ควรเพิ่มตัวพิมพ์ใหญ่หรือตัวเลข)' },
+      { w: '75%', color: '#2563eb', text: 'ดี' },
+      { w: '100%', color: '#15803d', text: 'แข็งแรงมาก' },
+    ];
+    const lvl = levels[Math.max(0, score - 1)];
+    passwordStrengthBar.style.width = lvl.w;
+    passwordStrengthBar.style.backgroundColor = lvl.color;
+    passwordStrengthText.textContent = `ระดับความปลอดภัย: ${lvl.text}`;
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    passwordError.classList.add('hidden');
+
+    if (!currentPassword.value || !newPassword.value) {
+      passwordError.textContent = 'กรุณากรอกรหัสผ่านเดิมและรหัสผ่านใหม่';
+      passwordError.classList.remove('hidden');
+      return;
+    }
+    if (newPassword.value.length < 8) {
+      passwordError.textContent = 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 8 ตัวอักษร';
+      passwordError.classList.remove('hidden');
+      return;
+    }
+    if (newPassword.value !== confirmNewPassword.value) {
+      passwordError.textContent = 'รหัสผ่านใหม่และยืนยันรหัสผ่านไม่ตรงกัน';
+      passwordError.classList.remove('hidden');
+      return;
+    }
+
+    savePasswordBtn.disabled = true;
+    savePasswordBtn.textContent = 'กำลังเปลี่ยนรหัสผ่าน...';
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change_password',
+          currentPassword: currentPassword.value,
+          newPassword: newPassword.value,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถเปลี่ยนรหัสผ่านได้');
+
+      changePasswordForm.reset();
+      updatePasswordStrength();
+      showToast(json.message || 'เปลี่ยนรหัสผ่านสำเร็จ', 'success');
+      await loadAdminData(false);
+    } catch (err) {
+      passwordError.textContent = err.message;
+      passwordError.classList.remove('hidden');
+    } finally {
+      savePasswordBtn.disabled = false;
+      savePasswordBtn.textContent = 'อัปเดตรหัสผ่านใหม่';
+    }
+  }
+
+  /* ===== MODALS & SHARED CRUD ===== */
   function openViewModal(rec) {
     state.viewingRefId = rec.refId;
     viewModalTitle.textContent = rec.organization.schoolName;
     viewModalSub.textContent = `รหัสอ้างอิง ${rec.refId} • บันทึกเมื่อ ${rec.timestamp}`;
 
     const disabilityRows = DISABILITY_TYPES.map(
-      (d) => `
-      <tr>
-        <td>${escapeHtml(d.label)}</td>
-        <td class="text-right"><strong>${Number(rec.summaryCounts[d.key] || 0).toLocaleString('th-TH')}</strong> คน</td>
-      </tr>
-    `
+      (d) => `<tr><td>${escapeHtml(d.label)}</td><td class="text-right"><strong>${Number(rec.summaryCounts[d.key] || 0).toLocaleString('th-TH')}</strong> คน</td></tr>`
     ).join('');
 
     viewModalBody.innerHTML = `
@@ -752,18 +1406,11 @@
           <div class="detail-line"><span>โทรเจ้าหน้าที่:</span> <a class="phone-link" href="tel:${escapeHtml(cleanDigits(rec.officer.phone))}">${escapeHtml(rec.officer.phone)}</a> ${rec.officer.contactExtra ? `(${escapeHtml(rec.officer.contactExtra)})` : ''}</div>
         </div>
       </div>
-
       <table class="data-table compact-table">
-        <thead>
-          <tr>
-            <th>ประเภทความพิการ 7 ประเภท (ตาม พม.)</th>
-            <th class="text-right">จำนวน</th>
-          </tr>
-        </thead>
+        <thead><tr><th>ประเภทความพิการ 7 ประเภท (ตาม พม.)</th><th class="text-right">จำนวน</th></tr></thead>
         <tbody>${disabilityRows}</tbody>
       </table>
     `;
-
     viewModal.classList.remove('hidden');
   }
 
@@ -778,24 +1425,19 @@
       editRefId.value = rec.refId;
       editSchoolName.value = rec.organization.schoolName || '';
       editProvince.value = rec.organization.province || '';
-
       const parsedTerm = parseAcademicYear(rec.organization.academicYear);
       editAcademicYear.value = parsedTerm.year;
       editSemester.value = parsedTerm.semester;
-
       editMale.value = rec.summaryGender.male || 0;
       editFemale.value = rec.summaryGender.female || 0;
       DISABILITY_TYPES.forEach((d) => {
         const inp = document.getElementById(`edit_d_${d.key}`);
         if (inp) inp.value = rec.summaryCounts[d.key] || 0;
       });
-
       editHeadName.value = rec.headOfSpecialEd.fullName || '';
-      editHeadPos.value =
-        rec.headOfSpecialEd.position || 'หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา';
+      editHeadPos.value = rec.headOfSpecialEd.position || 'หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา';
       editHeadPhone.value = formatThaiPhoneInput(rec.headOfSpecialEd.phone || '');
       editHeadExtra.value = rec.headOfSpecialEd.contactExtra || '';
-
       editOfficerName.value = rec.officer.fullName || '';
       editOfficerPos.value = rec.officer.position || '';
       editOfficerPhone.value = formatThaiPhoneInput(rec.officer.phone || '');
@@ -831,15 +1473,9 @@
       total += val;
     });
 
-    if (!editSchoolName.value.trim()) {
-      return showEditError('กรุณาระบุชื่อสถานศึกษา / หน่วยงาน');
-    }
-    if (!editProvince.value) {
-      return showEditError('กรุณาเลือกจังหวัด');
-    }
-    if (total <= 0) {
-      return showEditError('กรุณาระบุจำนวนผู้เรียนพิการอย่างน้อย 1 คน');
-    }
+    if (!editSchoolName.value.trim()) return showEditError('กรุณาระบุชื่อสถานศึกษา / หน่วยงาน');
+    if (!editProvince.value) return showEditError('กรุณาเลือกจังหวัด');
+    if (total <= 0) return showEditError('กรุณาระบุจำนวนผู้เรียนพิการอย่างน้อย 1 คน');
     if (!editHeadName.value.trim() || !isValidThaiPhone(editHeadPhone.value)) {
       return showEditError('กรุณากรอกชื่อและเบอร์โทรหัวหน้าการศึกษาพิเศษฯ ให้ถูกต้อง (9-10 หลัก ขึ้นต้นด้วย 0)');
     }
@@ -878,7 +1514,6 @@
 
     saveEditBtn.disabled = true;
     editSpinner.classList.remove('hidden');
-
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -886,15 +1521,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (res.status === 401) {
-        closeModal('editModal');
-        showLoginView();
-        return;
-      }
+      if (res.status === 401) { closeModal('editModal'); showLoginView(); return; }
       const json = await res.json();
-      if (!res.ok || json.status !== 'success') {
-        throw new Error(json.message || 'ไม่สามารถบันทึกข้อมูลได้');
-      }
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถบันทึกข้อมูลได้');
 
       closeModal('editModal');
       showToast(json.message || 'บันทึกข้อมูลสำเร็จ', 'success');
@@ -912,46 +1541,48 @@
     editFormError.classList.remove('hidden');
   }
 
-  function openDeleteModal(rec) {
-    state.deletingRefId = rec.refId;
-    deleteModalDesc.textContent = `ต้องการลบข้อมูล "${rec.organization.schoolName}" (รหัส ${rec.refId}) ออกจาก Google Sheet ใช่หรือไม่? การลบไม่สามารถกู้คืนได้`;
+  function openDeleteConfirm(type, value, title, desc) {
+    state.deleteTarget = { type, value };
+    deleteModalTitle.textContent = title;
+    deleteModalDesc.textContent = desc;
     deleteModal.classList.remove('hidden');
   }
 
   async function handleConfirmDelete() {
-    if (!state.deletingRefId) return;
+    if (!state.deleteTarget) return;
     confirmDeleteBtn.disabled = true;
     confirmDeleteBtn.textContent = 'กำลังลบ...';
 
     try {
+      let body;
+      if (state.deleteTarget.type === 'record') {
+        body = { action: 'delete', refId: state.deleteTarget.value };
+      } else if (state.deleteTarget.type === 'bulk') {
+        body = { action: 'bulk_delete', refIds: state.deleteTarget.value };
+      } else if (state.deleteTarget.type === 'admin') {
+        body = { action: 'user_delete', username: state.deleteTarget.value };
+      }
+
       const res = await fetch(API_URL, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'delete',
-          refId: state.deletingRefId,
-        }),
+        body: JSON.stringify(body),
       });
-      if (res.status === 401) {
-        closeModal('deleteModal');
-        showLoginView();
-        return;
-      }
+      if (res.status === 401) { closeModal('deleteModal'); showLoginView(); return; }
       const json = await res.json();
-      if (!res.ok || json.status !== 'success') {
-        throw new Error(json.message || 'ไม่สามารถลบข้อมูลได้');
-      }
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถลบได้');
 
+      if (state.deleteTarget.type === 'bulk') state.selectedRefs.clear();
       closeModal('deleteModal');
       showToast(json.message || 'ลบข้อมูลเรียบร้อยแล้ว', 'success');
       await loadAdminData(false);
     } catch (err) {
-      showToast(err.message || 'เกิดข้อผิดพลาดในการลบข้อมูล', 'error');
+      showToast(err.message || 'เกิดข้อผิดพลาดในการลบ', 'error');
     } finally {
       confirmDeleteBtn.disabled = false;
       confirmDeleteBtn.textContent = 'ยืนยันการลบ';
-      state.deletingRefId = null;
+      state.deleteTarget = null;
     }
   }
 
@@ -959,7 +1590,6 @@
     e.preventDefault();
     saveSettingsBtn.disabled = true;
     saveSettingsBtn.textContent = 'กำลังบันทึก...';
-
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -968,35 +1598,27 @@
         body: JSON.stringify({
           action: 'update_settings',
           surveyOpen: settingSurveyOpen.checked,
+          announcement: settingAnnouncement.value.trim(),
           closedMessage: settingClosedMessage.value.trim(),
         }),
       });
-      if (res.status === 401) {
-        showLoginView();
-        return;
-      }
       const json = await res.json();
-      if (!res.ok || json.status !== 'success') {
-        throw new Error(json.message || 'ไม่สามารถบันทึกการตั้งค่าได้');
-      }
-
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
       state.settings = json.settings || state.settings;
       updateSettingsUI();
-      showToast(json.message || 'บันทึกการตั้งค่าแล้ว', 'success');
+      showToast(json.message || 'บันทึกการตั้งค่าระบบแล้ว', 'success');
+      await loadAdminData(false);
     } catch (err) {
-      showToast(err.message || 'เกิดข้อผิดพลาดในการบันทึกการตั้งค่า', 'error');
+      showToast(err.message, 'error');
     } finally {
       saveSettingsBtn.disabled = false;
-      saveSettingsBtn.textContent = 'บันทึกการตั้งค่าสถานะ';
+      saveSettingsBtn.textContent = 'บันทึกการตั้งค่าระบบ';
     }
   }
 
   async function handleRepairSheets() {
-    if (!window.confirm('ต้องการจัดรูปแบบหัวตารางและสูตรในชีต "สรุปภาพรวม" ใหม่ใช่หรือไม่? (ข้อมูลเดิมจะไม่ถูกลบ)')) {
-      return;
-    }
+    if (!window.confirm('ต้องการจัดรูปแบบหัวตารางและสูตรในทุกชีตใหม่ใช่หรือไม่? (ข้อมูลเดิมจะไม่ถูกลบ)')) return;
     toolRepairSheetBtn.disabled = true;
-
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1005,83 +1627,66 @@
         body: JSON.stringify({ action: 'repair_sheets' }),
       });
       const json = await res.json();
-      if (!res.ok || json.status !== 'success') {
-        throw new Error(json.message || 'ดำเนินการไม่สำเร็จ');
-      }
+      if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ดำเนินการไม่สำเร็จ');
       showToast(json.message || 'จัดรูปแบบชีตเรียบร้อยแล้ว', 'success');
     } catch (err) {
-      showToast(err.message || 'เกิดข้อผิดพลาด', 'error');
+      showToast(err.message, 'error');
     } finally {
       toolRepairSheetBtn.disabled = false;
     }
   }
 
-  function exportCsv(records, filenamePrefix) {
-    if (!records || records.length === 0) {
-      showToast('ไม่มีข้อมูลสำหรับส่งออก', 'error');
-      return;
-    }
-
+  function exportRecordsCsv(records, prefix) {
+    if (!records || records.length === 0) return showToast('ไม่มีข้อมูลสำหรับส่งออก', 'error');
     const headers = [
-      'รหัสอ้างอิง',
-      'วันเวลาที่บันทึก',
-      'ชื่อสถานศึกษา/หน่วยงาน',
-      'จังหวัด',
-      'ปีการศึกษา',
-      'จำนวนผู้เรียนพิการรวม',
-      'ชาย',
-      'หญิง',
+      'รหัสอ้างอิง', 'วันเวลาที่บันทึก', 'ชื่อสถานศึกษา/หน่วยงาน', 'จังหวัด', 'ปีการศึกษา',
+      'จำนวนผู้เรียนพิการรวม', 'ชาย', 'หญิง',
       ...DISABILITY_TYPES.map((d) => d.label),
-      'ชื่อหัวหน้าการศึกษาพิเศษฯ',
-      'ตำแหน่งหัวหน้าฯ',
-      'เบอร์โทรหัวหน้าฯ',
-      'อีเมล/LINE หัวหน้าฯ',
-      'ชื่อเจ้าหน้าที่',
-      'ตำแหน่งเจ้าหน้าที่',
-      'เบอร์โทรเจ้าหน้าที่',
-      'อีเมล/LINE เจ้าหน้าที่',
+      'ชื่อหัวหน้าการศึกษาพิเศษฯ', 'ตำแหน่งหัวหน้าฯ', 'เบอร์โทรหัวหน้าฯ', 'อีเมล/LINE หัวหน้าฯ',
+      'ชื่อเจ้าหน้าที่', 'ตำแหน่งเจ้าหน้าที่', 'เบอร์โทรเจ้าหน้าที่', 'อีเมล/LINE เจ้าหน้าที่',
     ];
-
     const rows = records.map((r) => [
-      r.refId,
-      r.timestamp,
-      r.organization.schoolName,
-      r.organization.province,
-      r.organization.academicYear,
-      r.totalStudents,
-      r.summaryGender.male,
-      r.summaryGender.female,
+      r.refId, r.timestamp, r.organization.schoolName, r.organization.province, r.organization.academicYear,
+      r.totalStudents, r.summaryGender.male, r.summaryGender.female,
       ...DISABILITY_TYPES.map((d) => r.summaryCounts[d.key] || 0),
-      r.headOfSpecialEd.fullName,
-      r.headOfSpecialEd.position,
-      r.headOfSpecialEd.phone,
-      r.headOfSpecialEd.contactExtra,
-      r.officer.fullName,
-      r.officer.position,
-      r.officer.phone,
-      r.officer.contactExtra,
+      r.headOfSpecialEd.fullName, r.headOfSpecialEd.position, r.headOfSpecialEd.phone, r.headOfSpecialEd.contactExtra,
+      r.officer.fullName, r.officer.position, r.officer.phone, r.officer.contactExtra,
     ]);
+    downloadCsv(headers, rows, prefix);
+  }
 
-    const csvCell = (val) => `"${String(val == null ? '' : val).replace(/"/g, '""')}"`;
-    const csvContent =
-      '\uFEFF' + [headers.map(csvCell).join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\r\n');
+  function downloadCsv(headers, rows, prefix) {
+    const cell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const csv = '\uFEFF' + [headers.map(cell).join(','), ...rows.map((r) => r.map(cell).join(','))].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    triggerDownload(blob, `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`);
+    showToast(`ส่งออกไฟล์ CSV (${rows.length} รายการ) สำเร็จ`, 'success');
+  }
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  function exportJsonBackup() {
+    const backup = {
+      exportedAt: new Date().toISOString(),
+      totalRecords: state.records.length,
+      settings: state.settings,
+      records: state.records,
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8;' });
+    triggerDownload(blob, `special-ed-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    showToast('ดาวน์โหลดไฟล์สำรองข้อมูล (JSON) สำเร็จ', 'success');
+  }
+
+  function triggerDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const dateStamp = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `${filenamePrefix}-${dateStamp}.csv`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast(`ส่งออกไฟล์ CSV (${records.length} รายการ) สำเร็จ`, 'success');
   }
 
-  function closeModal(id) {
-    document.getElementById(id).classList.add('hidden');
-  }
+  function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
   function parseAcademicYear(str) {
     const text = String(str || '');
@@ -1103,21 +1708,14 @@
     return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
 
-  function cleanDigits(val) {
-    return String(val || '').replace(/\D/g, '');
-  }
-
-  function isValidThaiPhone(phone) {
-    return /^0\d{8,9}$/.test(cleanDigits(phone));
-  }
+  function cleanDigits(val) { return String(val || '').replace(/\D/g, ''); }
+  function isValidThaiPhone(phone) { return /^0\d{8,9}$/.test(cleanDigits(phone)); }
 
   function showToast(message, type = 'success') {
     toastBanner.textContent = message;
     toastBanner.className = `toast ${type}`;
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastBanner.classList.add('hidden');
-    }, 3600);
+    toastTimer = setTimeout(() => toastBanner.classList.add('hidden'), 3600);
   }
 
   function escapeHtml(str) {
