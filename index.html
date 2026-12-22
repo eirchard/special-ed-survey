@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="แบบสำรวจข้อมูลผู้เรียนพิการปัจจุบัน พร้อมข้อมูลหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา และเจ้าหน้าที่" />
+  <title>ระบบสำรวจข้อมูลผู้เรียนพิการ | การศึกษาพิเศษและความเสมอภาคทางการศึกษา</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div class="hero-badge">
+        <span class="status-dot" id="apiStatusDot" aria-hidden="true"></span>
+        <span id="apiStatusText">กำลังตรวจสอบการเชื่อมต่อฐานข้อมูล...</span>
+      </div>
+      <h1>ระบบสำรวจข้อมูลผู้เรียนพิการ</h1>
+      <p class="hero-subtitle">
+        แบบจัดเก็บข้อมูลผู้เรียนพิการปัจจุบัน ข้อมูลหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา และเจ้าหน้าที่ผู้รับผิดชอบ
+      </p>
+
+      <div class="stats-grid" aria-label="สถิติการสำรวจภาพรวม">
+        <div class="stat-card">
+          <span class="stat-label">หน่วยงานที่ส่งข้อมูลแล้ว</span>
+          <strong class="stat-value" id="statSubmissions">-</strong>
+          <span class="stat-unit">แห่ง</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">ผู้เรียนพิการที่สำรวจแล้ว</span>
+          <strong class="stat-value" id="statStudents">-</strong>
+          <span class="stat-unit">คน</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="configWarning" class="alert alert-warning hidden" role="alert">
+      <strong>หมายเหตุสำหรับการติดตั้ง:</strong>
+      ยังไม่ได้ตั้งค่า <code>GAS_WEB_APP_URL</code> ในไฟล์ <code>js/config.js</code> (หรือตัวแปร <code>GAS_WEB_APP_URL</code> บน Cloudflare Pages)
+      ขณะนี้ระบบทำงานในโหมดตัวอย่าง เมื่อกดบันทึกจะทดสอบความถูกต้องของฟอร์มแต่ยังไม่ส่งเข้า Google Sheet จริง
+    </div>
+
+    <form id="surveyForm" novalidate>
+      <!-- ส่วนที่ 1: ข้อมูลสถานศึกษา / หน่วยงาน -->
+      <section class="card" aria-labelledby="sec1-title">
+        <div class="card-header">
+          <span class="step-badge">ส่วนที่ 1</span>
+          <div>
+            <h2 id="sec1-title">ข้อมูลสถานศึกษา / หน่วยงาน</h2>
+            <p class="card-desc">ระบุหน่วยงานที่ดำเนินการสำรวจข้อมูลผู้เรียนพิการในปัจจุบัน</p>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group col-span-2">
+            <label for="schoolName">ชื่อสถานศึกษา / หน่วยงาน <span class="req">*</span></label>
+            <input
+              type="text"
+              id="schoolName"
+              name="schoolName"
+              placeholder="เช่น โรงเรียน... / ศูนย์การศึกษาพิเศษประจำจังหวัด..."
+              required
+            />
+            <span class="error-msg" data-error-for="schoolName"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="affiliation">สังกัด / เขตพื้นที่การศึกษา</label>
+            <input
+              type="text"
+              id="affiliation"
+              name="affiliation"
+              placeholder="เช่น สพป. / สพม. / สศศ. / อปท."
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="province">จังหวัด</label>
+            <input
+              type="text"
+              id="province"
+              name="province"
+              placeholder="เช่น เชียงใหม่, กรุงเทพมหานคร"
+            />
+          </div>
+
+          <div class="form-group col-span-2">
+            <label for="academicYear">ปีการศึกษา / ภาคเรียน</label>
+            <input
+              type="text"
+              id="academicYear"
+              name="academicYear"
+              value="ปีการศึกษา 2569 ภาคเรียนที่ 2"
+              placeholder="เช่น ปีการศึกษา 2569 ภาคเรียนที่ 2"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- ส่วนที่ 2: ข้อมูลผู้เรียนพิการปัจจุบัน -->
+      <section class="card" aria-labelledby="sec2-title">
+        <div class="card-header">
+          <span class="step-badge">ส่วนที่ 2</span>
+          <div>
+            <h2 id="sec2-title">ข้อมูลผู้เรียนพิการปัจจุบัน</h2>
+            <p class="card-desc">เลือกกรอกแบบรายบุคคล (เพิ่มได้หลายคน) หรือกรอกสรุปยอดรวมตาม 9 ประเภทความพิการ</p>
+          </div>
+        </div>
+
+        <div class="mode-switch" role="tablist" aria-label="รูปแบบการกรอกข้อมูลผู้เรียน">
+          <button
+            type="button"
+            class="mode-btn active"
+            id="btnModeIndividual"
+            role="tab"
+            aria-selected="true"
+            data-mode="individual"
+          >
+            กรอกรายบุคคล (รายชื่อผู้เรียน)
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            id="btnModeSummary"
+            role="tab"
+            aria-selected="false"
+            data-mode="summary"
+          >
+            กรอกยอดรวมตามประเภทความพิการ
+          </button>
+        </div>
+
+        <!-- โหมดกรอกรายบุคคล -->
+        <div id="panelIndividual" role="tabpanel" aria-labelledby="btnModeIndividual">
+          <div id="studentsContainer" class="students-list"></div>
+
+          <div class="students-toolbar">
+            <button type="button" class="btn btn-secondary" id="addStudentBtn">
+              + เพิ่มข้อมูลผู้เรียนปัจจุบัน
+            </button>
+            <div class="student-counter">
+              รวมผู้เรียนที่กรอก: <strong id="individualCount">1</strong> คน
+            </div>
+          </div>
+          <span class="error-msg" data-error-for="students"></span>
+        </div>
+
+        <!-- โหมดกรอกสรุปยอดรวม -->
+        <div id="panelSummary" class="hidden" role="tabpanel" aria-labelledby="btnModeSummary">
+          <div class="summary-gender-grid">
+            <div class="form-group">
+              <label for="summaryMale">จำนวนผู้เรียนชาย (คน)</label>
+              <input type="number" id="summaryMale" min="0" value="0" inputmode="numeric" />
+            </div>
+            <div class="form-group">
+              <label for="summaryFemale">จำนวนผู้เรียนหญิง (คน)</label>
+              <input type="number" id="summaryFemale" min="0" value="0" inputmode="numeric" />
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="summary-table">
+              <thead>
+                <tr>
+                  <th>ประเภทความพิการทางการศึกษา (9 ประเภท)</th>
+                  <th class="col-num">จำนวน (คน)</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTableBody"></tbody>
+              <tfoot>
+                <tr>
+                  <th>รวมผู้เรียนพิการปัจจุบันทั้งหมด</th>
+                  <th class="col-num"><span id="summaryTotalDisplay">0</span> คน</th>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <span class="error-msg" data-error-for="summaryCounts"></span>
+        </div>
+      </section>
+
+      <!-- ส่วนที่ 3: ข้อมูลหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา -->
+      <section class="card" aria-labelledby="sec3-title">
+        <div class="card-header">
+          <span class="step-badge accent-teal">ส่วนที่ 3</span>
+          <div>
+            <h2 id="sec3-title">ข้อมูลหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา</h2>
+            <p class="card-desc">จำเป็นต้องกรอกชื่อ-นามสกุล และเบอร์โทรศัพท์เพื่อการติดต่อประสานงาน</p>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="headFullName">ชื่อ - นามสกุล หัวหน้าฯ <span class="req">*</span></label>
+            <input
+              type="text"
+              id="headFullName"
+              name="headFullName"
+              placeholder="เช่น นายสมชาย ใจดี"
+              required
+            />
+            <span class="error-msg" data-error-for="headFullName"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="headPosition">ตำแหน่ง</label>
+            <input
+              type="text"
+              id="headPosition"
+              name="headPosition"
+              value="หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="headPhone">เบอร์โทรศัพท์ (บังคับกรอก) <span class="req">*</span></label>
+            <input
+              type="tel"
+              id="headPhone"
+              name="headPhone"
+              placeholder="08X-XXX-XXXX"
+              inputmode="tel"
+              autocomplete="tel"
+              required
+            />
+            <span class="field-hint">กรอกตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0 เช่น 081-234-5678</span>
+            <span class="error-msg" data-error-for="headPhone"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="headContactExtra">อีเมล หรือ LINE ID (ถ้ามี)</label>
+            <input
+              type="text"
+              id="headContactExtra"
+              name="headContactExtra"
+              placeholder="example@email.com หรือ LINE ID"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- ส่วนที่ 4: ข้อมูลเจ้าหน้าที่ -->
+      <section class="card" aria-labelledby="sec4-title">
+        <div class="card-header">
+          <span class="step-badge accent-teal">ส่วนที่ 4</span>
+          <div>
+            <h2 id="sec4-title">ข้อมูลเจ้าหน้าที่ผู้รับผิดชอบ</h2>
+            <p class="card-desc">จำเป็นต้องกรอกชื่อ-นามสกุล และเบอร์โทรศัพท์ของเจ้าหน้าที่ผู้ประสานงาน</p>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="officerFullName">ชื่อ - นามสกุล เจ้าหน้าที่ <span class="req">*</span></label>
+            <input
+              type="text"
+              id="officerFullName"
+              name="officerFullName"
+              placeholder="เช่น นางสาวสมหญิง รักเรียน"
+              required
+            />
+            <span class="error-msg" data-error-for="officerFullName"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="officerPosition">ตำแหน่ง</label>
+            <input
+              type="text"
+              id="officerPosition"
+              name="officerPosition"
+              placeholder="เช่น นักวิชาการศึกษา / ครูการศึกษาพิเศษ / เจ้าหน้าที่ธุรการ"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="officerPhone">เบอร์โทรศัพท์ (บังคับกรอก) <span class="req">*</span></label>
+            <input
+              type="tel"
+              id="officerPhone"
+              name="officerPhone"
+              placeholder="08X-XXX-XXXX"
+              inputmode="tel"
+              autocomplete="tel"
+              required
+            />
+            <span class="field-hint">กรอกตัวเลข 9-10 หลัก ขึ้นต้นด้วย 0 เช่น 089-876-5432</span>
+            <span class="error-msg" data-error-for="officerPhone"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="officerContactExtra">อีเมล หรือ LINE ID (ถ้ามี)</label>
+            <input
+              type="text"
+              id="officerContactExtra"
+              name="officerContactExtra"
+              placeholder="example@email.com หรือ LINE ID"
+            />
+          </div>
+
+          <div class="form-group col-span-2">
+            <label for="notes">หมายเหตุ / ข้อเสนอแนะเพิ่มเติม</label>
+            <textarea
+              id="notes"
+              name="notes"
+              rows="3"
+              placeholder="ระบุข้อมูลเพิ่มเติมที่ต้องการแจ้ง เช่น ความต้องการสื่อ สิ่งอำนวยความสะดวก หรือบริการช่วยเหลือพิเศษ"
+            ></textarea>
+          </div>
+        </div>
+      </section>
+
+      <div id="formAlert" class="alert alert-error hidden" role="alert"></div>
+
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="resetBtn">ล้างข้อมูลฟอร์ม</button>
+        <button type="submit" class="btn btn-primary" id="submitBtn">
+          <span class="spinner hidden" id="submitSpinner" aria-hidden="true"></span>
+          <span id="submitBtnText">บันทึกข้อมูลสำรวจลงฐานข้อมูล</span>
+        </button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>ระบบสำรวจข้อมูลผู้เรียนพิการ • ฐานข้อมูล Google Sheets ผ่าน Google Apps Script • เผยแพร่ผ่าน GitHub &amp; Cloudflare Pages</p>
+    </div>
+  </footer>
+
+  <!-- Modal ยืนยันการบันทึก -->
+  <div id="successModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-icon" aria-hidden="true">✓</div>
+      <h2 id="modalTitle">บันทึกข้อมูลเรียบร้อยแล้ว</h2>
+      <p class="modal-subtitle" id="modalSubtitle">ข้อมูลถูกบันทึกลงในฐานข้อมูล Google Sheet เรียบร้อยแล้ว</p>
+
+      <div class="receipt-box" id="receiptContent"></div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="printReceiptBtn">พิมพ์ใบยืนยัน</button>
+        <button type="button" class="btn btn-primary" id="newEntryBtn">กรอกข้อมูลรายการใหม่</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
