@@ -78,14 +78,19 @@
           </div>
 
           <div class="form-group">
-            <label for="academicYear">ปีการศึกษา / ภาคเรียน</label>
-            <input
-              type="text"
-              id="academicYear"
-              name="academicYear"
-              value="ปีการศึกษา 2569 ภาคเรียนที่ 2"
-              placeholder="เช่น ปีการศึกษา 2569 ภาคเรียนที่ 2"
-            />
+            <label for="academicYear">ปีการศึกษา / ภาคเรียน <span class="req">*</span></label>
+            <select id="academicYear" name="academicYear" required>
+              <option value="ปีการศึกษา 2567 ภาคเรียนที่ 1">ปีการศึกษา 2567 ภาคเรียนที่ 1</option>
+              <option value="ปีการศึกษา 2567 ภาคเรียนที่ 2">ปีการศึกษา 2567 ภาคเรียนที่ 2</option>
+              <option value="ปีการศึกษา 2568 ภาคเรียนที่ 1">ปีการศึกษา 2568 ภาคเรียนที่ 1</option>
+              <option value="ปีการศึกษา 2568 ภาคเรียนที่ 2">ปีการศึกษา 2568 ภาคเรียนที่ 2</option>
+              <option value="ปีการศึกษา 2569 ภาคเรียนที่ 1">ปีการศึกษา 2569 ภาคเรียนที่ 1</option>
+              <option value="ปีการศึกษา 2569 ภาคเรียนที่ 2" selected>ปีการศึกษา 2569 ภาคเรียนที่ 2</option>
+              <option value="ปีการศึกษา 2570 ภาคเรียนที่ 1">ปีการศึกษา 2570 ภาคเรียนที่ 1</option>
+              <option value="ปีการศึกษา 2570 ภาคเรียนที่ 2">ปีการศึกษา 2570 ภาคเรียนที่ 2</option>
+              <option value="ปีการศึกษา 2571 ภาคเรียนที่ 1">ปีการศึกษา 2571 ภาคเรียนที่ 1</option>
+              <option value="ปีการศึกษา 2571 ภาคเรียนที่ 2">ปีการศึกษา 2571 ภาคเรียนที่ 2</option>
+            </select>
           </div>
         </div>
       </section>
@@ -249,16 +254,6 @@
               name="officerContactExtra"
               placeholder="example@email.com หรือ LINE ID"
             />
-          </div>
-
-          <div class="form-group col-span-2">
-            <label for="notes">หมายเหตุ / ข้อเสนอแนะเพิ่มเติม</label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows="3"
-              placeholder="ระบุข้อมูลเพิ่มเติมที่ต้องการแจ้ง เช่น ความต้องการสื่อ สิ่งอำนวยความสะดวก หรือบริการช่วยเหลือพิเศษ"
-            ></textarea>
           </div>
         </div>
       </section>

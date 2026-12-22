@@ -363,7 +363,7 @@
         phone: officerPhone,
         contactExtra: document.getElementById('officerContactExtra').value.trim(),
       },
-      notes: document.getElementById('notes').value.trim(),
+      notes: '',
     };
   }
 
