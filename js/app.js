@@ -100,8 +100,6 @@
   const configWarning = document.getElementById('configWarning');
   const apiStatusDot = document.getElementById('apiStatusDot');
   const apiStatusText = document.getElementById('apiStatusText');
-  const statSubmissions = document.getElementById('statSubmissions');
-  const statStudents = document.getElementById('statStudents');
   const submitBtn = document.getElementById('submitBtn');
   const submitSpinner = document.getElementById('submitSpinner');
   const submitBtnText = document.getElementById('submitBtnText');
@@ -408,10 +406,6 @@
         throw new Error(result.message || 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
       }
 
-      if (result.stats) {
-        updateStatsDisplay(result.stats);
-      }
-
       showReceipt({
         isDemo: false,
         refId: result.refId || '-',
@@ -480,8 +474,6 @@
       configWarning.classList.remove('hidden');
       apiStatusDot.classList.remove('connected', 'offline');
       apiStatusText.textContent = 'โหมดตัวอย่าง (ยังไม่ได้ตั้งค่า Apps Script URL)';
-      statSubmissions.textContent = '0';
-      statStudents.textContent = '0';
       return;
     }
 
@@ -493,7 +485,6 @@
       });
       const json = await res.json();
       if (json && json.status === 'success' && json.data) {
-        updateStatsDisplay(json.data);
         const closedBanner = document.getElementById('surveyClosedBanner');
         const announcementBanner = document.getElementById('announcementBanner');
         if (announcementBanner && json.data.announcement) {
@@ -519,13 +510,8 @@
       }
     } catch (_err) {
       apiStatusDot.classList.add('offline');
-      apiStatusText.textContent = 'ไม่สามารถดึงสถิติได้ (ยังสามารถส่งข้อมูลได้หากตั้งค่า Deploy ถูกต้อง)';
+      apiStatusText.textContent = 'ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง';
     }
-  }
-
-  function updateStatsDisplay(stats) {
-    statSubmissions.textContent = Number(stats.totalSubmissions || 0).toLocaleString('th-TH');
-    statStudents.textContent = Number(stats.totalStudents || 0).toLocaleString('th-TH');
   }
 
   function escapeHtml(str) {
