@@ -57,13 +57,13 @@
         </div>
 
         <div class="form-grid">
-          <div class="form-group col-span-2">
+          <div class="form-group">
             <label for="schoolName">ชื่อสถานศึกษา / หน่วยงาน <span class="req">*</span></label>
             <input
               type="text"
               id="schoolName"
               name="schoolName"
-              placeholder="เช่น โรงเรียน... / ศูนย์การศึกษาพิเศษประจำจังหวัด..."
+              placeholder="เช่น โรงเรียน... / วิทยาลัย..."
               required
             />
             <span class="error-msg" data-error-for="schoolName"></span>
@@ -78,18 +78,23 @@
           </div>
 
           <div class="form-group">
-            <label for="academicYear">ปีการศึกษา / ภาคเรียน <span class="req">*</span></label>
+            <label for="academicYear">ปีการศึกษา <span class="req">*</span></label>
             <select id="academicYear" name="academicYear" required>
-              <option value="ปีการศึกษา 2567 ภาคเรียนที่ 1">ปีการศึกษา 2567 ภาคเรียนที่ 1</option>
-              <option value="ปีการศึกษา 2567 ภาคเรียนที่ 2">ปีการศึกษา 2567 ภาคเรียนที่ 2</option>
-              <option value="ปีการศึกษา 2568 ภาคเรียนที่ 1">ปีการศึกษา 2568 ภาคเรียนที่ 1</option>
-              <option value="ปีการศึกษา 2568 ภาคเรียนที่ 2">ปีการศึกษา 2568 ภาคเรียนที่ 2</option>
-              <option value="ปีการศึกษา 2569 ภาคเรียนที่ 1">ปีการศึกษา 2569 ภาคเรียนที่ 1</option>
-              <option value="ปีการศึกษา 2569 ภาคเรียนที่ 2" selected>ปีการศึกษา 2569 ภาคเรียนที่ 2</option>
-              <option value="ปีการศึกษา 2570 ภาคเรียนที่ 1">ปีการศึกษา 2570 ภาคเรียนที่ 1</option>
-              <option value="ปีการศึกษา 2570 ภาคเรียนที่ 2">ปีการศึกษา 2570 ภาคเรียนที่ 2</option>
-              <option value="ปีการศึกษา 2571 ภาคเรียนที่ 1">ปีการศึกษา 2571 ภาคเรียนที่ 1</option>
-              <option value="ปีการศึกษา 2571 ภาคเรียนที่ 2">ปีการศึกษา 2571 ภาคเรียนที่ 2</option>
+              <option value="2567">2567</option>
+              <option value="2568">2568</option>
+              <option value="2569" selected>2569</option>
+              <option value="2570">2570</option>
+              <option value="2571">2571</option>
+              <option value="2572">2572</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="semester">ภาคเรียน <span class="req">*</span></label>
+            <select id="semester" name="semester" required>
+              <option value="ภาคเรียนที่ 1">ภาคเรียนที่ 1</option>
+              <option value="ภาคเรียนที่ 2" selected>ภาคเรียนที่ 2</option>
+              <option value="ภาคฤดูร้อน">ภาคฤดูร้อน</option>
             </select>
           </div>
         </div>

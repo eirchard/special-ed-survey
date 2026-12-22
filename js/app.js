@@ -336,13 +336,16 @@
       return null;
     }
 
+    const academicYear = document.getElementById('academicYear').value.trim();
+    const semester = document.getElementById('semester').value.trim();
+
     return {
       entryMode: 'summary',
       organization: {
         schoolName,
         affiliation: '',
         province,
-        academicYear: document.getElementById('academicYear').value.trim(),
+        academicYear: `ปีการศึกษา ${academicYear} ${semester}`.trim(),
       },
       students: [],
       summaryCounts,
@@ -463,7 +466,8 @@
 
   function resetForm() {
     form.reset();
-    document.getElementById('academicYear').value = 'ปีการศึกษา 2569 ภาคเรียนที่ 2';
+    document.getElementById('academicYear').value = '2569';
+    document.getElementById('semester').value = 'ภาคเรียนที่ 2';
     document.getElementById('headPosition').value =
       'หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา';
     updateSummaryTotal();
