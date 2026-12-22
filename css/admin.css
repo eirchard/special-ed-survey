@@ -43,6 +43,11 @@ body {
   display: none !important;
 }
 
+.swal2-popup {
+  font-family: 'Noto Sans Thai', system-ui, -apple-system, sans-serif !important;
+  border-radius: 16px !important;
+}
+
 /* Login Screen */
 .login-screen {
   min-height: 100vh;

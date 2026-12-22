@@ -234,6 +234,55 @@
 
   let toastTimer = null;
 
+  function showLoading(title, text) {
+    if (typeof window.Swal === 'undefined') return;
+    window.Swal.fire({
+      title: title || 'กำลังดำเนินการ...',
+      text: text || 'กรุณารอสักครู่',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        window.Swal.showLoading();
+      },
+    });
+  }
+
+  function closeLoading() {
+    if (typeof window.Swal !== 'undefined' && window.Swal.isVisible()) {
+      window.Swal.close();
+    }
+  }
+
+  function showSwalAlert(icon, title, text) {
+    if (typeof window.Swal === 'undefined') {
+      showToast(text || title, icon === 'error' ? 'error' : 'success');
+      return Promise.resolve();
+    }
+    return window.Swal.fire({
+      icon,
+      title,
+      text,
+      confirmButtonColor: '#1e3a8a',
+      confirmButtonText: 'ตกลง',
+    });
+  }
+
+  async function showSwalConfirm(title, text, confirmText = 'ยืนยัน', isDanger = false) {
+    if (typeof window.Swal === 'undefined') return window.confirm(text || title);
+    const res = await window.Swal.fire({
+      title,
+      text,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: isDanger ? '#dc2626' : '#1e3a8a',
+      cancelButtonColor: '#64748b',
+      confirmButtonText: confirmText,
+      cancelButtonText: 'ยกเลิก',
+    });
+    return res.isConfirmed;
+  }
+
   function init() {
     populateProvinceSelects();
     renderEditDisabilityFields();
@@ -461,6 +510,7 @@
   }
 
   async function checkSession() {
+    showLoading('กำลังตรวจสอบสิทธิ์การใช้งาน...', 'กรุณารอสักครู่');
     try {
       const res = await fetch(`${API_URL}?action=session`, { credentials: 'same-origin' });
       const data = await res.json();
@@ -474,6 +524,7 @@
     } catch {
       // show login
     }
+    closeLoading();
     showLoginView();
   }
 
@@ -495,6 +546,7 @@
     loginSubmitBtn.disabled = true;
     loginSpinner.classList.remove('hidden');
     loginBtnText.textContent = 'กำลังตรวจสอบ...';
+    showLoading('กำลังเข้าสู่ระบบ...', 'กำลังตรวจสอบชื่อผู้ใช้และรหัสผ่าน');
 
     try {
       const res = await fetch(API_URL, {
@@ -518,6 +570,7 @@
       await loadAdminData(false);
       showToast('เข้าสู่ระบบผู้ดูแลระบบสำเร็จ', 'success');
     } catch (err) {
+      closeLoading();
       loginError.textContent = err.message || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง';
       loginError.classList.remove('hidden');
     } finally {
@@ -528,6 +581,9 @@
   }
 
   async function handleLogout() {
+    const ok = await showSwalConfirm('ออกจากระบบ?', 'คุณต้องการออกจากระบบผู้ดูแลระบบใช่หรือไม่', 'ออกจากระบบ', true);
+    if (!ok) return;
+    showLoading('กำลังออกจากระบบ...', 'กรุณารอสักครู่');
     try {
       await fetch(API_URL, {
         method: 'POST',
@@ -538,6 +594,7 @@
     } catch {
       // ignore
     }
+    closeLoading();
     state.records = [];
     state.currentUser = null;
     state.selectedRefs.clear();
@@ -547,10 +604,12 @@
   async function loadAdminData(showNotify) {
     refreshBtn.disabled = true;
     lastSyncText.textContent = 'กำลังโหลดข้อมูลจาก Google Sheet...';
+    showLoading('กำลังโหลดข้อมูล...', 'กำลังดึงข้อมูลล่าสุดจากฐานข้อมูล Google Sheet');
 
     try {
       const res = await fetch(`${API_URL}?action=list`, { credentials: 'same-origin' });
       if (res.status === 401) {
+        closeLoading();
         showLoginView();
         return;
       }
@@ -567,7 +626,6 @@
       state.sheetUrl = d.sheetUrl || '';
       if (d.currentUser) state.currentUser = d.currentUser;
 
-      // ลบ ref ที่ไม่มีอยู่แล้วออกจาก selection
       const validIds = new Set(state.records.map((r) => r.refId));
       state.selectedRefs.forEach((id) => { if (!validIds.has(id)) state.selectedRefs.delete(id); });
 
@@ -585,10 +643,12 @@
       renderAdminUsers();
       renderProfile();
 
+      closeLoading();
       if (showNotify) showToast('รีเฟรชข้อมูลล่าสุดเรียบร้อยแล้ว', 'success');
     } catch (err) {
+      closeLoading();
       lastSyncText.textContent = 'โหลดข้อมูลไม่สำเร็จ';
-      showToast(err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล', 'error');
+      showSwalAlert('error', 'โหลดข้อมูลไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูล');
     } finally {
       refreshBtn.disabled = false;
     }
@@ -1222,6 +1282,7 @@
     }
 
     saveAdminUserBtn.disabled = true;
+    showLoading('กำลังบันทึกบัญชีผู้ดูแลระบบ...', 'กรุณารอสักครู่');
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1232,9 +1293,10 @@
       const json = await res.json();
       if (!res.ok || json.status !== 'success') throw new Error(json.message || 'บันทึกไม่สำเร็จ');
       closeModal('adminUserModal');
-      showToast(json.message || 'บันทึกบัญชีผู้ดูแลแล้ว', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'สำเร็จ', json.message || 'บันทึกบัญชีผู้ดูแลแล้ว');
     } catch (err) {
+      closeLoading();
       adminUserError.textContent = err.message;
       adminUserError.classList.remove('hidden');
     } finally {
@@ -1275,6 +1337,7 @@
 
     saveProfileBtn.disabled = true;
     saveProfileBtn.textContent = 'กำลังบันทึก...';
+    showLoading('กำลังบันทึกข้อมูลส่วนตัว...', 'กำลังอัปเดตข้อมูลโปรไฟล์ในฐานข้อมูล');
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1295,9 +1358,10 @@
       if (json.user) state.currentUser = json.user;
       updateUserChrome();
       renderProfile();
-      showToast(json.message || 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'บันทึกเรียบร้อย', json.message || 'บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว');
     } catch (err) {
+      closeLoading();
       profileError.textContent = err.message;
       profileError.classList.remove('hidden');
     } finally {
@@ -1353,6 +1417,7 @@
 
     savePasswordBtn.disabled = true;
     savePasswordBtn.textContent = 'กำลังเปลี่ยนรหัสผ่าน...';
+    showLoading('กำลังเปลี่ยนรหัสผ่าน...', 'กำลังเข้ารหัสรหัสผ่านใหม่ด้วย Salted SHA-256');
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1369,9 +1434,10 @@
 
       changePasswordForm.reset();
       updatePasswordStrength();
-      showToast(json.message || 'เปลี่ยนรหัสผ่านสำเร็จ', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'เปลี่ยนรหัสผ่านสำเร็จ', json.message || 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
     } catch (err) {
+      closeLoading();
       passwordError.textContent = err.message;
       passwordError.classList.remove('hidden');
     } finally {
@@ -1514,6 +1580,10 @@
 
     saveEditBtn.disabled = true;
     editSpinner.classList.remove('hidden');
+    showLoading(
+      isUpdate ? 'กำลังบันทึกการแก้ไข...' : 'กำลังบันทึกข้อมูลใหม่...',
+      'กำลังอัปเดตฐานข้อมูล Google Sheet กรุณารอสักครู่'
+    );
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1521,14 +1591,15 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (res.status === 401) { closeModal('editModal'); showLoginView(); return; }
+      if (res.status === 401) { closeLoading(); closeModal('editModal'); showLoginView(); return; }
       const json = await res.json();
       if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถบันทึกข้อมูลได้');
 
       closeModal('editModal');
-      showToast(json.message || 'บันทึกข้อมูลสำเร็จ', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'บันทึกข้อมูลสำเร็จ', json.message || 'บันทึกข้อมูลเรียบร้อยแล้ว');
     } catch (err) {
+      closeLoading();
       showEditError(err.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
     } finally {
       saveEditBtn.disabled = false;
@@ -1552,6 +1623,8 @@
     if (!state.deleteTarget) return;
     confirmDeleteBtn.disabled = true;
     confirmDeleteBtn.textContent = 'กำลังลบ...';
+    closeModal('deleteModal');
+    showLoading('กำลังลบข้อมูล...', 'กำลังดำเนินการลบออกจากฐานข้อมูล Google Sheet');
 
     try {
       let body;
@@ -1569,16 +1642,16 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (res.status === 401) { closeModal('deleteModal'); showLoginView(); return; }
+      if (res.status === 401) { closeLoading(); showLoginView(); return; }
       const json = await res.json();
       if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ไม่สามารถลบได้');
 
       if (state.deleteTarget.type === 'bulk') state.selectedRefs.clear();
-      closeModal('deleteModal');
-      showToast(json.message || 'ลบข้อมูลเรียบร้อยแล้ว', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'ลบข้อมูลสำเร็จ', json.message || 'ลบข้อมูลเรียบร้อยแล้ว');
     } catch (err) {
-      showToast(err.message || 'เกิดข้อผิดพลาดในการลบ', 'error');
+      closeLoading();
+      showSwalAlert('error', 'ลบข้อมูลไม่สำเร็จ', err.message || 'เกิดข้อผิดพลาดในการลบ');
     } finally {
       confirmDeleteBtn.disabled = false;
       confirmDeleteBtn.textContent = 'ยืนยันการลบ';
@@ -1590,6 +1663,7 @@
     e.preventDefault();
     saveSettingsBtn.disabled = true;
     saveSettingsBtn.textContent = 'กำลังบันทึก...';
+    showLoading('กำลังบันทึกการตั้งค่าระบบ...', 'กรุณารอสักครู่');
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1606,10 +1680,11 @@
       if (!res.ok || json.status !== 'success') throw new Error(json.message || 'บันทึกการตั้งค่าไม่สำเร็จ');
       state.settings = json.settings || state.settings;
       updateSettingsUI();
-      showToast(json.message || 'บันทึกการตั้งค่าระบบแล้ว', 'success');
       await loadAdminData(false);
+      showSwalAlert('success', 'บันทึกการตั้งค่าแล้ว', json.message || 'บันทึกการตั้งค่าระบบเรียบร้อยแล้ว');
     } catch (err) {
-      showToast(err.message, 'error');
+      closeLoading();
+      showSwalAlert('error', 'เกิดข้อผิดพลาด', err.message);
     } finally {
       saveSettingsBtn.disabled = false;
       saveSettingsBtn.textContent = 'บันทึกการตั้งค่าระบบ';
@@ -1617,8 +1692,15 @@
   }
 
   async function handleRepairSheets() {
-    if (!window.confirm('ต้องการจัดรูปแบบหัวตารางและสูตรในทุกชีตใหม่ใช่หรือไม่? (ข้อมูลเดิมจะไม่ถูกลบ)')) return;
+    const ok = await showSwalConfirm(
+      'จัดรูปแบบชีต Google Sheet?',
+      'ระบบจะจัดรูปแบบหัวตารางและสูตรในทุกชีตใหม่ โดยข้อมูลที่บันทึกไว้เดิมจะไม่ถูกลบ',
+      'ดำเนินการ',
+      false
+    );
+    if (!ok) return;
     toolRepairSheetBtn.disabled = true;
+    showLoading('กำลังจัดรูปแบบฐานข้อมูล...', 'กำลังรัน setupDatabase บน Google Sheet');
     try {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -1628,9 +1710,11 @@
       });
       const json = await res.json();
       if (!res.ok || json.status !== 'success') throw new Error(json.message || 'ดำเนินการไม่สำเร็จ');
-      showToast(json.message || 'จัดรูปแบบชีตเรียบร้อยแล้ว', 'success');
+      closeLoading();
+      showSwalAlert('success', 'เรียบร้อยแล้ว', json.message || 'จัดรูปแบบชีตเรียบร้อยแล้ว');
     } catch (err) {
-      showToast(err.message, 'error');
+      closeLoading();
+      showSwalAlert('error', 'เกิดข้อผิดพลาด', err.message);
     } finally {
       toolRepairSheetBtn.disabled = false;
     }

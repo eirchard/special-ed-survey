@@ -1,7 +1,9 @@
 /**
  * Cloudflare Pages Function: /api/survey
  * ทำหน้าที่เป็น Proxy ส่งคำขอสาธารณะไปยัง Google Apps Script Web App
- * โดยซ่อน URL ของ Apps Script และกรองตัวเลขสถิติรวมออก (ให้ดูได้เฉพาะใน /admin เท่านั้น)
+ * - ซ่อน URL ของ Apps Script
+ * - ส่งกลับเฉพาะจำนวนหน่วยงานที่ส่งข้อมูลแล้ว (totalSubmissions) และสถานะ/ประกาศ
+ * - ซ่อนยอดจำนวนผู้เรียนพิการ (totalStudents) ให้ดูได้เฉพาะใน /admin เท่านั้น
  */
 
 export async function onRequestGet(context) {
@@ -27,11 +29,11 @@ export async function onRequestGet(context) {
     try {
       const parsed = JSON.parse(text);
       if (parsed && parsed.status === 'success' && parsed.data) {
-        // ส่งกลับเฉพาะสถานะเปิด-ปิดและข้อความประกาศ (ไม่เปิดเผยยอดจำนวนหน่วยงาน/ผู้เรียนให้ผู้ใช้ทั่วไป)
         return jsonResponse(
           {
             status: 'success',
             data: {
+              totalSubmissions: Number(parsed.data.totalSubmissions || 0),
               surveyOpen: parsed.data.surveyOpen !== false,
               closedMessage: parsed.data.closedMessage || '',
               announcement: parsed.data.announcement || '',
@@ -81,9 +83,10 @@ export async function onRequestPost(context) {
     const text = await upstream.text();
     try {
       const parsed = JSON.parse(text);
-      // ตัดยอดสถิติรวม (stats) ออกจากผลลัพธ์ฝั่งสาธารณะ
-      if (parsed && typeof parsed === 'object' && 'stats' in parsed) {
-        delete parsed.stats;
+      if (parsed && parsed.stats && typeof parsed.stats === 'object') {
+        parsed.stats = {
+          totalSubmissions: Number(parsed.stats.totalSubmissions || 0),
+        };
       }
       return jsonResponse(parsed, upstream.status);
     } catch {

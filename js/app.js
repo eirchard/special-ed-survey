@@ -100,6 +100,7 @@
   const configWarning = document.getElementById('configWarning');
   const apiStatusDot = document.getElementById('apiStatusDot');
   const apiStatusText = document.getElementById('apiStatusText');
+  const statSubmissions = document.getElementById('statSubmissions');
   const submitBtn = document.getElementById('submitBtn');
   const submitSpinner = document.getElementById('submitSpinner');
   const submitBtnText = document.getElementById('submitBtnText');
@@ -159,8 +160,20 @@
     });
 
     form.addEventListener('submit', handleSubmit);
-    resetBtn.addEventListener('click', () => {
-      if (window.confirm('ต้องการล้างข้อมูลที่กรอกไว้ทั้งหมดใช่หรือไม่?')) {
+    resetBtn.addEventListener('click', async () => {
+      if (typeof window.Swal !== 'undefined') {
+        const res = await window.Swal.fire({
+          title: 'ยืนยันการล้างข้อมูลฟอร์ม?',
+          text: 'ข้อมูลที่คุณกรอกไว้ทั้งหมดจะถูกล้างออก',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonColor: '#1e3a8a',
+          cancelButtonColor: '#64748b',
+          confirmButtonText: 'ล้างข้อมูล',
+          cancelButtonText: 'ยกเลิก',
+        });
+        if (res.isConfirmed) resetForm();
+      } else if (window.confirm('ต้องการล้างข้อมูลที่กรอกไว้ทั้งหมดใช่หรือไม่?')) {
         resetForm();
       }
     });
@@ -368,6 +381,26 @@
     };
   }
 
+  function showLoadingModal(title, text) {
+    if (typeof window.Swal === 'undefined') return;
+    window.Swal.fire({
+      title: title || 'กำลังดำเนินการ...',
+      text: text || 'กรุณารอสักครู่',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        window.Swal.showLoading();
+      },
+    });
+  }
+
+  function closeLoadingModal() {
+    if (typeof window.Swal !== 'undefined' && window.Swal.isVisible()) {
+      window.Swal.close();
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     const payload = collectAndValidate();
@@ -375,10 +408,12 @@
 
     const endpoint = getEndpointUrl();
     setSubmitting(true);
+    showLoadingModal('กำลังบันทึกข้อมูลสำรวจ...', 'กำลังส่งข้อมูลเข้าสู่ฐานข้อมูล Google Sheet กรุณารอสักครู่');
 
     try {
       if (!endpoint) {
         await new Promise((r) => setTimeout(r, 450));
+        closeLoadingModal();
         const nowStr = new Date().toLocaleString('th-TH');
         showReceipt({
           isDemo: true,
@@ -406,6 +441,11 @@
         throw new Error(result.message || 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง');
       }
 
+      if (result.stats && typeof result.stats.totalSubmissions !== 'undefined' && statSubmissions) {
+        statSubmissions.textContent = Number(result.stats.totalSubmissions || 0).toLocaleString('th-TH');
+      }
+
+      closeLoadingModal();
       showReceipt({
         isDemo: false,
         refId: result.refId || '-',
@@ -413,9 +453,18 @@
         payload,
       });
     } catch (err) {
-      showFormAlert(
-        `เกิดข้อผิดพลาดในการส่งข้อมูล: ${err.message || 'ไม่สามารถเชื่อมต่อ Google Apps Script ได้'}`
-      );
+      closeLoadingModal();
+      const errMsg = err.message || 'ไม่สามารถเชื่อมต่อ Google Apps Script ได้';
+      showFormAlert(`เกิดข้อผิดพลาดในการส่งข้อมูล: ${errMsg}`);
+      if (typeof window.Swal !== 'undefined') {
+        window.Swal.fire({
+          icon: 'error',
+          title: 'บันทึกข้อมูลไม่สำเร็จ',
+          text: errMsg,
+          confirmButtonColor: '#1e3a8a',
+          confirmButtonText: 'ตกลง',
+        });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -485,6 +534,9 @@
       });
       const json = await res.json();
       if (json && json.status === 'success' && json.data) {
+        if (statSubmissions && typeof json.data.totalSubmissions !== 'undefined') {
+          statSubmissions.textContent = Number(json.data.totalSubmissions || 0).toLocaleString('th-TH');
+        }
         const closedBanner = document.getElementById('surveyClosedBanner');
         const announcementBanner = document.getElementById('announcementBanner');
         if (announcementBanner && json.data.announcement) {

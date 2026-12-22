@@ -114,6 +114,15 @@ body {
   max-width: 520px;
 }
 
+.stats-grid.stats-single {
+  grid-template-columns: minmax(0, 260px);
+}
+
+.swal2-popup {
+  font-family: 'Noto Sans Thai', system-ui, -apple-system, sans-serif !important;
+  border-radius: 16px !important;
+}
+
 .stat-card {
   background: rgba(255, 255, 255, 0.13);
   border: 1px solid rgba(255, 255, 255, 0.2);

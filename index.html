@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body>
   <header class="hero">
@@ -22,6 +23,14 @@
       <p class="hero-subtitle">
         แบบจัดเก็บข้อมูลผู้เรียนพิการปัจจุบัน ข้อมูลหัวหน้าการศึกษาพิเศษและความเสมอภาคทางการศึกษา และเจ้าหน้าที่ผู้รับผิดชอบ
       </p>
+
+      <div class="stats-grid stats-single" aria-label="จำนวนหน่วยงานที่ส่งข้อมูลแล้ว">
+        <div class="stat-card">
+          <span class="stat-label">หน่วยงานที่ส่งข้อมูลแล้ว</span>
+          <strong class="stat-value" id="statSubmissions">-</strong>
+          <span class="stat-unit">แห่ง</span>
+        </div>
+      </div>
     </div>
   </header>
 
