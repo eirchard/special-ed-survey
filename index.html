@@ -45,6 +45,8 @@
       ขณะนี้ระบบทำงานในโหมดตัวอย่าง เมื่อกดบันทึกจะทดสอบความถูกต้องของฟอร์มแต่ยังไม่ส่งเข้า Google Sheet จริง
     </div>
 
+    <div id="surveyClosedBanner" class="alert alert-error hidden" role="alert"></div>
+
     <form id="surveyForm" novalidate>
       <!-- ส่วนที่ 1: ข้อมูลสถานศึกษา / หน่วยงาน -->
       <section class="card" aria-labelledby="sec1-title">
@@ -277,7 +279,10 @@
 
   <footer class="site-footer">
     <div class="container">
-      <p>ระบบสำรวจข้อมูลผู้เรียนพิการ • ฐานข้อมูล Google Sheets ผ่าน Google Apps Script • เผยแพร่ผ่าน GitHub &amp; Cloudflare Pages</p>
+      <p>
+        ระบบสำรวจข้อมูลผู้เรียนพิการ • ฐานข้อมูล Google Sheets ผ่าน Google Apps Script •
+        <a href="./admin" style="color: inherit; font-weight: 600;">สำหรับผู้ดูแลระบบ (Admin)</a>
+      </p>
     </div>
   </footer>
 

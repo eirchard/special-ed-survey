@@ -1,13 +1,19 @@
 /**
- * ระบบสำรวจข้อมูลผู้เรียนพิการ - Google Apps Script Backend
+ * ระบบสำรวจข้อมูลผู้เรียนพิการ - Google Apps Script Backend (v3 + Admin API)
  * ประเภทความพิการ 7 ประเภท ตามประกาศกระทรวงการพัฒนาสังคมและความมั่นคงของมนุษย์ (พม.)
- * เชื่อมต่อฐานข้อมูล Google Sheets และรับข้อมูลจากหน้าเว็บ (GitHub + Cloudflare Pages)
+ *
+ * ความปลอดภัยสำหรับ Admin:
+ * ตั้งค่า Script Property ชื่อ ADMIN_API_KEY ใน Apps Script > การตั้งค่าโครงการ > พร็อพเพอร์ตี้สคริปต์
+ * ให้ตรงกับ Secret ชื่อ ADMIN_API_KEY บน Cloudflare Pages
  */
 
 const CONFIG = {
   SHEET_SURVEY: 'ข้อมูลการสำรวจ',
   SHEET_SUMMARY: 'สรุปภาพรวม',
   TIMEZONE: 'Asia/Bangkok',
+  PROP_ADMIN_KEY: 'ADMIN_API_KEY',
+  PROP_SURVEY_OPEN: 'SURVEY_OPEN',
+  PROP_CLOSED_MSG: 'SURVEY_CLOSED_MESSAGE',
 };
 
 const DISABILITY_TYPES = [
@@ -20,48 +26,44 @@ const DISABILITY_TYPES = [
   { key: 'autism', label: '7. ความพิการทางออทิสติก' },
 ];
 
+const SURVEY_HEADERS = [
+  'รหัสอ้างอิง',
+  'วันเวลาที่บันทึก',
+  'ชื่อสถานศึกษา/หน่วยงาน',
+  'จังหวัด',
+  'ปีการศึกษา',
+  'จำนวนผู้เรียนพิการรวม (คน)',
+  'ชาย (คน)',
+  'หญิง (คน)',
+  ...DISABILITY_TYPES.map((d) => d.label),
+  'ชื่อ-สกุล หัวหน้าการศึกษาพิเศษฯ',
+  'ตำแหน่งหัวหน้าฯ',
+  'เบอร์โทรหัวหน้าฯ',
+  'อีเมล/LINE หัวหน้าฯ',
+  'ชื่อ-สกุล เจ้าหน้าที่',
+  'ตำแหน่งเจ้าหน้าที่',
+  'เบอร์โทรเจ้าหน้าที่',
+  'อีเมล/LINE เจ้าหน้าที่',
+  'หมายเหตุเพิ่มเติม',
+];
+
 /**
- * รันฟังก์ชันนี้เพื่อสร้าง/อัปเดตโครงสร้างชีตฐานข้อมูล Google Sheet อัตโนมัติ
+ * สร้างหรือซ่อมแซมโครงสร้างชีตฐานข้อมูล Google Sheet (ไม่ลบข้อมูลที่มีอยู่แล้ว)
  */
 function setupDatabase() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // 1. ชีตหลัก: ข้อมูลการสำรวจ
   let surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
   if (!surveySheet) {
     surveySheet = ss.insertSheet(CONFIG.SHEET_SURVEY);
   }
-  const surveyHeaders = [
-    'รหัสอ้างอิง',
-    'วันเวลาที่บันทึก',
-    'ชื่อสถานศึกษา/หน่วยงาน',
-    'จังหวัด',
-    'ปีการศึกษา',
-    'จำนวนผู้เรียนพิการรวม (คน)',
-    'ชาย (คน)',
-    'หญิง (คน)',
-    ...DISABILITY_TYPES.map((d) => d.label),
-    'ชื่อ-สกุล หัวหน้าการศึกษาพิเศษฯ',
-    'ตำแหน่งหัวหน้าฯ',
-    'เบอร์โทรหัวหน้าฯ',
-    'อีเมล/LINE หัวหน้าฯ',
-    'ชื่อ-สกุล เจ้าหน้าที่',
-    'ตำแหน่งเจ้าหน้าที่',
-    'เบอร์โทรเจ้าหน้าที่',
-    'อีเมล/LINE เจ้าหน้าที่',
-    'หมายเหตุเพิ่มเติม',
-  ];
-
-  // หากยังไม่มีข้อมูลบันทึก (มีเฉพาะแถวหัวตาราง) ให้ล้างแถวหัวตารางเก่าออกก่อน
   if (surveySheet.getLastRow() <= 1) {
     surveySheet.clear();
   }
-  initHeaderRow_(surveySheet, surveyHeaders, '#1E3A8A');
+  initHeaderRow_(surveySheet, SURVEY_HEADERS, '#1E3A8A');
 
-  // 2. ชีตสรุปภาพรวม (ใช้สูตรคำนวณอัตโนมัติ)
   setupSummarySheet_(ss);
 
-  // ลบชีตเก่าที่ไม่ได้ใช้งานหากยังว่างอยู่
   ['Sheet1', 'แผ่นงาน1', 'รายชื่อผู้เรียนปัจจุบัน'].forEach((name) => {
     const oldSheet = ss.getSheetByName(name);
     if (oldSheet && oldSheet.getLastRow() <= 1 && ss.getSheets().length > 1) {
@@ -72,9 +74,6 @@ function setupDatabase() {
   return 'สร้าง/อัปเดตโครงสร้างฐานข้อมูล 7 ประเภทความพิการ (พม.) เรียบร้อยแล้ว';
 }
 
-/**
- * จัดรูปแบบแถวหัวตาราง
- */
 function initHeaderRow_(sheet, headers, bgColor) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(headers);
@@ -93,9 +92,6 @@ function initHeaderRow_(sheet, headers, bgColor) {
   sheet.setRowHeight(1, 36);
 }
 
-/**
- * สร้างชีตสรุปภาพรวมด้วยสูตร Google Sheets (7 ประเภทตาม พม.)
- */
 function setupSummarySheet_(ss) {
   let summarySheet = ss.getSheetByName(CONFIG.SHEET_SUMMARY);
   if (!summarySheet) {
@@ -139,22 +135,28 @@ function setupSummarySheet_(ss) {
 }
 
 /**
- * รับคำขอ GET สำหรับตรวจสอบสถานะระบบและดึงยอดสรุปล่าสุด
+ * รับคำขอ GET (Public stats + สถานะเปิด-ปิดระบบ)
  */
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || 'stats';
-
     if (action === 'stats') {
+      const settings = getSurveySettings_();
+      const stats = getSummaryStats_();
       return jsonResponse_({
         status: 'success',
-        data: getSummaryStats_(),
+        data: {
+          totalSubmissions: stats.totalSubmissions,
+          totalStudents: stats.totalStudents,
+          surveyOpen: settings.surveyOpen,
+          closedMessage: settings.closedMessage,
+        },
       });
     }
 
     return jsonResponse_({
       status: 'success',
-      message: 'Special Education Survey API (7 MSDHS Types) is running',
+      message: 'Special Education Survey API v3 (Admin Enabled) is running',
     });
   } catch (err) {
     return jsonResponse_({
@@ -165,97 +167,46 @@ function doGet(e) {
 }
 
 /**
- * รับคำขอ POST สำหรับบันทึกข้อมูลสำรวจลง Google Sheet
+ * รับคำขอ POST (ทั้งการส่งฟอร์มทั่วไป และคำสั่ง Admin ที่ต้องมี adminKey)
  */
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(15000);
+    lock.waitLock(20000);
 
     if (!e || !e.postData || !e.postData.contents) {
       throw new Error('ไม่พบข้อมูลที่ส่งมา');
     }
 
     const payload = JSON.parse(e.postData.contents);
-    const validationError = validatePayload_(payload);
-    if (validationError) {
+    const action = String(payload.action || 'submit');
+
+    // เส้นทางคำสั่งผู้ดูแลระบบ (ต้องผ่านการตรวจ adminKey)
+    if (action.indexOf('admin_') === 0) {
+      if (!verifyAdminKey_(payload.adminKey)) {
+        return jsonResponse_({
+          status: 'error',
+          code: 'UNAUTHORIZED',
+          message: 'ไม่มีสิทธิ์เข้าถึงระบบผู้ดูแลระบบ (ADMIN_API_KEY ไม่ถูกต้อง)',
+        });
+      }
+      return handleAdminAction_(action, payload);
+    }
+
+    // เส้นทางส่งแบบสำรวจทั่วไป
+    const settings = getSurveySettings_();
+    if (!settings.surveyOpen) {
       return jsonResponse_({
         status: 'error',
-        message: validationError,
+        message: settings.closedMessage || 'ขณะนี้ระบบปิดรับการส่งข้อมูลสำรวจชั่วคราว',
       });
     }
 
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (!ss.getSheetByName(CONFIG.SHEET_SURVEY)) {
-      setupDatabase();
-    }
-
-    const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
-
-    const now = new Date();
-    const timestamp = Utilities.formatDate(now, CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
-    const buddhistYear = now.getFullYear() + 543;
-    const nextSeq = Math.max(surveySheet.getLastRow(), 1);
-    const refId = `SED-${buddhistYear}-${String(nextSeq).padStart(4, '0')}`;
-
-    const summaryCounts = payload.summaryCounts || {};
-    const countsByType = {};
-    let totalStudents = 0;
-
-    DISABILITY_TYPES.forEach((d) => {
-      const val = Math.max(0, parseInt(summaryCounts[d.key], 10) || 0);
-      countsByType[d.key] = val;
-      totalStudents += val;
-    });
-
-    const maleCount = Math.max(
-      0,
-      parseInt(payload.summaryGender && payload.summaryGender.male, 10) || 0
-    );
-    const femaleCount = Math.max(
-      0,
-      parseInt(payload.summaryGender && payload.summaryGender.female, 10) || 0
-    );
-
-    const org = payload.organization || {};
-    const head = payload.headOfSpecialEd || {};
-    const officer = payload.officer || {};
-
-    const surveyRow = [
-      refId,
-      timestamp,
-      sanitize_(org.schoolName),
-      sanitize_(org.province),
-      sanitize_(org.academicYear),
-      totalStudents,
-      maleCount,
-      femaleCount,
-      ...DISABILITY_TYPES.map((d) => countsByType[d.key]),
-      sanitize_(head.fullName),
-      sanitize_(head.position || 'หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา'),
-      formatPhoneForSheet_(head.phone),
-      sanitize_(head.contactExtra),
-      sanitize_(officer.fullName),
-      sanitize_(officer.position || 'เจ้าหน้าที่ผู้รับผิดชอบ'),
-      formatPhoneForSheet_(officer.phone),
-      sanitize_(officer.contactExtra),
-      sanitize_(payload.notes),
-    ];
-
-    surveySheet.appendRow(surveyRow);
-
-    return jsonResponse_({
-      status: 'success',
-      message: 'บันทึกข้อมูลเรียบร้อยแล้ว',
-      refId: refId,
-      timestamp: timestamp,
-      totalStudents: totalStudents,
-      stats: getSummaryStats_(),
-    });
+    return handlePublicSubmit_(payload);
   } catch (err) {
     return jsonResponse_({
       status: 'error',
-      message: err.message || 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้ง',
+      message: err.message || 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง',
     });
   } finally {
     lock.releaseLock();
@@ -263,8 +214,327 @@ function doPost(e) {
 }
 
 /**
- * ตรวจสอบความถูกต้องของข้อมูลฝั่งเซิร์ฟเวอร์
+ * บันทึกแบบสำรวจจากหน้าเว็บสาธารณะ
  */
+function handlePublicSubmit_(payload) {
+  const validationError = validatePayload_(payload);
+  if (validationError) {
+    return jsonResponse_({
+      status: 'error',
+      message: validationError,
+    });
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss.getSheetByName(CONFIG.SHEET_SURVEY)) {
+    setupDatabase();
+  }
+  const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
+
+  const now = new Date();
+  const timestamp = Utilities.formatDate(now, CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  const refId = generateNextRefId_(surveySheet, now);
+
+  const built = buildSurveyRow_(refId, timestamp, payload);
+  surveySheet.appendRow(built.row);
+
+  return jsonResponse_({
+    status: 'success',
+    message: 'บันทึกข้อมูลเรียบร้อยแล้ว',
+    refId: refId,
+    timestamp: timestamp,
+    totalStudents: built.totalStudents,
+    stats: getSummaryStats_(),
+  });
+}
+
+/**
+ * จัดการคำสั่งทั้งหมดของ Admin
+ */
+function handleAdminAction_(action, payload) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (action === 'admin_list') {
+    const records = getAllRecords_(ss);
+    const settings = getSurveySettings_();
+    return jsonResponse_({
+      status: 'success',
+      data: {
+        records: records,
+        settings: settings,
+        sheetUrl: ss.getUrl(),
+        disabilityTypes: DISABILITY_TYPES,
+      },
+    });
+  }
+
+  if (action === 'admin_create') {
+    return handlePublicSubmit_(payload);
+  }
+
+  if (action === 'admin_update') {
+    const refId = sanitize_(payload.refId);
+    if (!refId) {
+      return jsonResponse_({ status: 'error', message: 'ไม่พบรหัสอ้างอิงที่ต้องการแก้ไข' });
+    }
+    const validationError = validatePayload_(payload);
+    if (validationError) {
+      return jsonResponse_({ status: 'error', message: validationError });
+    }
+
+    const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
+    if (!surveySheet) {
+      return jsonResponse_({ status: 'error', message: 'ไม่พบชีตฐานข้อมูล' });
+    }
+
+    const rowIndex = findRowIndexByRefId_(surveySheet, refId);
+    if (rowIndex === -1) {
+      return jsonResponse_({ status: 'error', message: `ไม่พบข้อมูลรหัส ${refId}` });
+    }
+
+    const existingTimestamp = String(surveySheet.getRange(rowIndex, 2).getDisplayValue() || '');
+    const built = buildSurveyRow_(refId, existingTimestamp, payload);
+    surveySheet.getRange(rowIndex, 1, 1, built.row.length).setValues([built.row]);
+
+    return jsonResponse_({
+      status: 'success',
+      message: `แก้ไขข้อมูลรหัส ${refId} เรียบร้อยแล้ว`,
+      refId: refId,
+      record: rowToRecord_(built.row, existingTimestamp),
+    });
+  }
+
+  if (action === 'admin_delete') {
+    const refId = sanitize_(payload.refId);
+    if (!refId) {
+      return jsonResponse_({ status: 'error', message: 'ไม่พบรหัสอ้างอิงที่ต้องการลบ' });
+    }
+
+    const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
+    if (!surveySheet) {
+      return jsonResponse_({ status: 'error', message: 'ไม่พบชีตฐานข้อมูล' });
+    }
+
+    const rowIndex = findRowIndexByRefId_(surveySheet, refId);
+    if (rowIndex === -1) {
+      return jsonResponse_({ status: 'error', message: `ไม่พบข้อมูลรหัส ${refId}` });
+    }
+
+    surveySheet.deleteRow(rowIndex);
+    return jsonResponse_({
+      status: 'success',
+      message: `ลบข้อมูลรหัส ${refId} เรียบร้อยแล้ว`,
+      refId: refId,
+    });
+  }
+
+  if (action === 'admin_update_settings') {
+    const props = PropertiesService.getScriptProperties();
+    const isOpen = payload.surveyOpen !== false;
+    const closedMsg =
+      String(payload.closedMessage || '').trim() ||
+      'ขณะนี้ระบบปิดรับการส่งข้อมูลสำรวจชั่วคราว กรุณาติดต่อผู้ดูแลระบบ';
+
+    props.setProperty(CONFIG.PROP_SURVEY_OPEN, isOpen ? 'true' : 'false');
+    props.setProperty(CONFIG.PROP_CLOSED_MSG, closedMsg);
+
+    return jsonResponse_({
+      status: 'success',
+      message: isOpen ? 'เปิดรับการส่งข้อมูลแบบสำรวจแล้ว' : 'ปิดรับการส่งข้อมูลแบบสำรวจชั่วคราวแล้ว',
+      settings: getSurveySettings_(),
+    });
+  }
+
+  if (action === 'admin_repair_sheets') {
+    const msg = setupDatabase();
+    return jsonResponse_({
+      status: 'success',
+      message: msg,
+    });
+  }
+
+  return jsonResponse_({
+    status: 'error',
+    message: `ไม่รู้จักคำสั่งผู้ดูแลระบบ: ${action}`,
+  });
+}
+
+/**
+ * สร้างรหัสอ้างอิงไม่ซ้ำแม้มีการลบแถวก่อนหน้า
+ */
+function generateNextRefId_(surveySheet, now) {
+  const buddhistYear = now.getFullYear() + 543;
+  const prefix = `SED-${buddhistYear}-`;
+  const lastRow = surveySheet.getLastRow();
+  let maxNum = 0;
+
+  if (lastRow > 1) {
+    const ids = surveySheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    ids.forEach((r) => {
+      const id = String(r[0] || '');
+      if (id.indexOf(prefix) === 0) {
+        const num = parseInt(id.slice(prefix.length), 10);
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+        }
+      }
+    });
+  }
+
+  return `${prefix}${String(maxNum + 1).padStart(4, '0')}`;
+}
+
+/**
+ * แปลง Payload เป็นแถวสำหรับบันทึกลง Google Sheet
+ */
+function buildSurveyRow_(refId, timestamp, payload) {
+  const summaryCounts = payload.summaryCounts || {};
+  const countsByType = {};
+  let totalStudents = 0;
+
+  DISABILITY_TYPES.forEach((d) => {
+    const val = Math.max(0, parseInt(summaryCounts[d.key], 10) || 0);
+    countsByType[d.key] = val;
+    totalStudents += val;
+  });
+
+  const maleCount = Math.max(
+    0,
+    parseInt(payload.summaryGender && payload.summaryGender.male, 10) || 0
+  );
+  const femaleCount = Math.max(
+    0,
+    parseInt(payload.summaryGender && payload.summaryGender.female, 10) || 0
+  );
+
+  const org = payload.organization || {};
+  const head = payload.headOfSpecialEd || {};
+  const officer = payload.officer || {};
+
+  const row = [
+    refId,
+    timestamp,
+    sanitize_(org.schoolName),
+    sanitize_(org.province),
+    sanitize_(org.academicYear),
+    totalStudents,
+    maleCount,
+    femaleCount,
+    ...DISABILITY_TYPES.map((d) => countsByType[d.key]),
+    sanitize_(head.fullName),
+    sanitize_(head.position || 'หัวหน้ากลุ่มการศึกษาพิเศษและความเสมอภาคทางการศึกษา'),
+    formatPhoneForSheet_(head.phone),
+    sanitize_(head.contactExtra),
+    sanitize_(officer.fullName),
+    sanitize_(officer.position || 'เจ้าหน้าที่ผู้รับผิดชอบ'),
+    formatPhoneForSheet_(officer.phone),
+    sanitize_(officer.contactExtra),
+    sanitize_(payload.notes),
+  ];
+
+  return { row: row, totalStudents: totalStudents };
+}
+
+/**
+ * ดึงรายการทั้งหมดจากชีตข้อมูลการสำรวจ
+ */
+function getAllRecords_(ss) {
+  const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
+  if (!surveySheet || surveySheet.getLastRow() <= 1) {
+    return [];
+  }
+
+  const numRows = surveySheet.getLastRow() - 1;
+  const numCols = SURVEY_HEADERS.length;
+  const rawValues = surveySheet.getRange(2, 1, numRows, numCols).getValues();
+  const displayValues = surveySheet.getRange(2, 1, numRows, numCols).getDisplayValues();
+
+  const records = [];
+  for (let i = 0; i < rawValues.length; i++) {
+    const refId = String(displayValues[i][0] || '').trim();
+    if (!refId) continue;
+    records.push(rowToRecord_(rawValues[i], displayValues[i][1], displayValues[i]));
+  }
+
+  // เรียงจากล่าสุดขึ้นก่อน
+  return records.reverse();
+}
+
+function rowToRecord_(rawRow, displayTimestamp, displayRow) {
+  const disp = displayRow || rawRow;
+  const summaryCounts = {};
+  DISABILITY_TYPES.forEach((d, idx) => {
+    summaryCounts[d.key] = Number(rawRow[8 + idx]) || 0;
+  });
+
+  return {
+    refId: String(disp[0] || '').trim(),
+    timestamp: String(displayTimestamp || disp[1] || '').trim(),
+    organization: {
+      schoolName: String(disp[2] || '').trim(),
+      province: String(disp[3] || '').trim(),
+      academicYear: String(disp[4] || '').trim(),
+    },
+    totalStudents: Number(rawRow[5]) || 0,
+    summaryGender: {
+      male: Number(rawRow[6]) || 0,
+      female: Number(rawRow[7]) || 0,
+    },
+    summaryCounts: summaryCounts,
+    headOfSpecialEd: {
+      fullName: String(disp[15] || '').trim(),
+      position: String(disp[16] || '').trim(),
+      phone: stripLeadingQuote_(disp[17]),
+      contactExtra: String(disp[18] || '').trim(),
+    },
+    officer: {
+      fullName: String(disp[19] || '').trim(),
+      position: String(disp[20] || '').trim(),
+      phone: stripLeadingQuote_(disp[21]),
+      contactExtra: String(disp[22] || '').trim(),
+    },
+    notes: String(disp[23] || '').trim(),
+  };
+}
+
+function findRowIndexByRefId_(sheet, refId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return -1;
+  const ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0] || '').trim() === refId) {
+      return i + 2;
+    }
+  }
+  return -1;
+}
+
+function verifyAdminKey_(providedKey) {
+  const expected = PropertiesService.getScriptProperties().getProperty(CONFIG.PROP_ADMIN_KEY);
+  if (!expected || !providedKey) return false;
+  const a = String(expected);
+  const b = String(providedKey);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function getSurveySettings_() {
+  const props = PropertiesService.getScriptProperties();
+  const openProp = props.getProperty(CONFIG.PROP_SURVEY_OPEN);
+  const closedMessage =
+    props.getProperty(CONFIG.PROP_CLOSED_MSG) ||
+    'ขณะนี้ระบบปิดรับการส่งข้อมูลสำรวจชั่วคราว กรุณาติดต่อผู้ดูแลระบบ';
+
+  return {
+    surveyOpen: openProp !== 'false',
+    closedMessage: closedMessage,
+  };
+}
+
 function validatePayload_(payload) {
   if (!payload || typeof payload !== 'object') {
     return 'รูปแบบข้อมูลไม่ถูกต้อง';
@@ -306,9 +576,6 @@ function validatePayload_(payload) {
   return null;
 }
 
-/**
- * ดึงสถิติสรุปจากชีตข้อมูลการสำรวจ
- */
 function getSummaryStats_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const surveySheet = ss.getSheetByName(CONFIG.SHEET_SURVEY);
@@ -320,7 +587,6 @@ function getSummaryStats_() {
   }
 
   const numRows = surveySheet.getLastRow() - 1;
-  // คอลัมน์ที่ 6 (F) คือ จำนวนผู้เรียนพิการรวม (คน)
   const studentTotals = surveySheet.getRange(2, 6, numRows, 1).getValues();
   const totalStudents = studentTotals.reduce((acc, row) => acc + (Number(row[0]) || 0), 0);
 
@@ -330,17 +596,11 @@ function getSummaryStats_() {
   };
 }
 
-/**
- * ตรวจสอบเบอร์โทรศัพท์ไทย (9 หรือ 10 หลัก ขึ้นต้นด้วย 0)
- */
 function isValidThaiPhone_(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   return /^0\d{8,9}$/.test(digits);
 }
 
-/**
- * เติมเครื่องหมาย ' หน้าเบอร์โทรเพื่อรักษาเลข 0 นำหน้าใน Google Sheet
- */
 function formatPhoneForSheet_(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
   if (!digits) return '';
@@ -353,9 +613,10 @@ function formatPhoneForSheet_(phone) {
   return `'${digits}`;
 }
 
-/**
- * ทำความสะอาดข้อความและป้องกัน Formula Injection ใน Google Sheets
- */
+function stripLeadingQuote_(val) {
+  return String(val == null ? '' : val).replace(/^'/, '').trim();
+}
+
 function sanitize_(value) {
   const str = String(value == null ? '' : value).trim();
   if (/^[=+\-@]/.test(str)) {
@@ -364,9 +625,6 @@ function sanitize_(value) {
   return str;
 }
 
-/**
- * ส่งคืน JSON Response
- */
 function jsonResponse_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
     ContentService.MimeType.JSON

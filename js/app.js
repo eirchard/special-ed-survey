@@ -493,9 +493,22 @@
       });
       const json = await res.json();
       if (json && json.status === 'success' && json.data) {
-        apiStatusDot.classList.add('connected');
-        apiStatusText.textContent = 'เชื่อมต่อฐานข้อมูล Google Sheet พร้อมใช้งาน';
         updateStatsDisplay(json.data);
+        const closedBanner = document.getElementById('surveyClosedBanner');
+        if (json.data.surveyOpen === false) {
+          apiStatusDot.classList.add('offline');
+          apiStatusText.textContent = 'ปิดรับการส่งข้อมูลชั่วคราว';
+          if (closedBanner) {
+            closedBanner.textContent =
+              json.data.closedMessage || 'ขณะนี้ระบบปิดรับการส่งข้อมูลสำรวจชั่วคราว';
+            closedBanner.classList.remove('hidden');
+          }
+          submitBtn.disabled = true;
+          submitBtnText.textContent = 'ปิดรับข้อมูลชั่วคราว';
+        } else {
+          apiStatusDot.classList.add('connected');
+          apiStatusText.textContent = 'เชื่อมต่อฐานข้อมูล Google Sheet พร้อมใช้งาน';
+        }
       } else {
         throw new Error('Invalid API response');
       }
