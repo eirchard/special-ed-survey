@@ -10,7 +10,7 @@
  * GAS_WEB_APP_URL ในหน้าตั้งค่า Cloudflare Pages ของโปรเจกต์
  */
 window.SURVEY_CONFIG = {
-  USE_CLOUDFLARE_PROXY: false,
+  USE_CLOUDFLARE_PROXY: true,
   PROXY_ENDPOINT: '/api/survey',
   GAS_WEB_APP_URL: '',
 };
